@@ -4,13 +4,13 @@ Proyecto individual de Anthony Alexander Romero Bracamonte. Esta página organiz
 
 ## Pruebas automatizadas
 
-Los reportes HTML incluidos corresponden a la ejecución del 26 de noviembre de 2026. El 27 de noviembre se volvió a ejecutar `gradlew.bat check` desde la carpeta de entrega y terminó con `BUILD SUCCESSFUL`: 31 pruebas, 0 fallos y 0 omitidas.
+El 13 de diciembre de 2026 se ejecutó `gradlew.bat --rerun-tasks check`; terminó con `BUILD SUCCESSFUL` y volvió a ejecutar 31 pruebas: Android 16, autenticación 3 y tickets 12, sin fallos ni omisiones. Los reportes actuales están bajo `build/reports/`; las copias HTML y capturas PNG de `docs/` corresponden a una ejecución anterior del 26 de noviembre.
 
 | Módulo | Pruebas | Fallos | Reporte HTML |
 |---|---:|---:|---|
-| Android | 16 | 0 | [Reporte HTML](reportes/android/pruebas/index.html) |
-| Autenticación | 3 | 0 | [Reporte HTML](reportes/autenticacion/pruebas/index.html) |
-| Tickets | 12 | 0 | [Reporte HTML](reportes/tickets/pruebas/index.html) |
+| Android | 16 | 0 | [Reporte actual](../app/build/reports/tests/testDebugUnitTest/index.html) · [copia archivada](reportes/android/pruebas/index.html) |
+| Autenticación | 3 | 0 | [Reporte actual](../auth-service/build/reports/tests/test/index.html) · [copia archivada](reportes/autenticacion/pruebas/index.html) |
+| Tickets | 12 | 0 | [Reporte actual](../backend/build/reports/tests/test/index.html) · [copia archivada](reportes/tickets/pruebas/index.html) |
 
 Capturas listas para adjuntar al PDF:
 
@@ -18,17 +18,17 @@ Capturas listas para adjuntar al PDF:
 - Autenticación: ![Pruebas de autenticación: 3 pruebas, 0 fallos](evidencias/pruebas-autenticacion.png)
 - Tickets: ![Pruebas de tickets: 12 pruebas, 0 fallos](evidencias/pruebas-tickets.png)
 
-Se incluyen copias HTML de los informes en `docs/reportes/` para consulta sin compilar. Al ejecutar las pruebas, Gradle vuelve a generar los informes de trabajo bajo `build/`.
+Los informes de trabajo generados el 13 de diciembre están en `app/build/reports/`, `auth-service/build/reports/` y `backend/build/reports/`. Las imágenes PNG y copias HTML bajo `docs/` son un registro anterior; toma capturas nuevas de los informes actuales si necesitas evidencia visual de esta ejecución.
 
 ## Cobertura JaCoCo
 
 Los tres informes HTML se generaron y las verificaciones de cobertura finalizaron con éxito. Los umbrales configurados son de al menos 80% en las clases de lógica seleccionadas por cada módulo; no representan una afirmación de 80% para todo el código fuente.
 
-- Android: [Reporte JaCoCo](reportes/android/cobertura/index.html)
-- Autenticación: [Reporte JaCoCo](reportes/autenticacion/cobertura/index.html)
-- Tickets: [Reporte JaCoCo](reportes/tickets/cobertura/index.html)
+- Android: [Reporte actual](../app/build/reports/jacoco/jacocoDebugUnitTestReport/html/index.html) · [copia archivada](reportes/android/cobertura/index.html)
+- Autenticación: [Reporte actual](../auth-service/build/reports/jacoco/test/html/index.html) · [copia archivada](reportes/autenticacion/cobertura/index.html)
+- Tickets: [Reporte actual](../backend/build/reports/jacoco/test/html/index.html) · [copia archivada](reportes/tickets/cobertura/index.html)
 
-Los resúmenes agregados muestran 97% de cobertura de líneas en Android, 97% en autenticación y 96% en tickets. Los umbrales de 80% se aplican a las clases de lógica indicadas en la configuración de cada módulo.
+Las copias archivadas del 26 de noviembre muestran 97% de cobertura de líneas en Android, 97% en autenticación y 96% en tickets. La ejecución actual del 13 de diciembre volvió a pasar las reglas de cobertura configuradas (80% en las clases de lógica seleccionadas); consulta sus porcentajes exactos en los reportes actuales enlazados arriba.
 
 Capturas listas para adjuntar al PDF:
 
@@ -51,11 +51,13 @@ La captura se obtuvo desde la aplicación en el emulador y muestra productos de 
 
 Archivo para adjuntar al documento: [`docs/evidencias/catalogo-api-emulador.png`](evidencias/catalogo-api-emulador.png).
 
-La compilación `debug` actual también se instaló y abrió en el emulador conectado el 26 de noviembre de 2026; el catálogo se muestra cargado desde DummyJSON. Captura de esa ejecución: ![Aplicación debug en ejecución con catálogo externo](evidencias/app-debug-api-en-ejecucion.png). Esta captura acredita la ejecución de `debug`, no el APK `release`.
+La interfaz presenta los modelos en tarjetas con miniatura y precio de referencia, y ofrece reintento si el servicio externo no está disponible. Esta mejora se incorporó el 13 de diciembre y requiere volver a generar el APK release firmado antes de entregarlo.
+
+El `app-debug.apk` actualizado se instaló el 13 de diciembre en `emulator-5554`; `MainActivity` quedó en primer plano y no se observaron excepciones `AndroidRuntime`. No se guardó una captura de pantalla de esta ejecución. La imagen siguiente es de la prueba del 26 de noviembre y no muestra el diseño nuevo: ![Ejecución debug anterior con catálogo externo](evidencias/app-debug-api-en-ejecucion.png). Esta evidencia corresponde a `debug`, no al APK `release`.
 
 ## APK de release y llave de firma
 
-La captura de PowerShell aportada el 27 de noviembre de 2026 muestra el APK `app/build/outputs/apk/release/app-release.apk` con fecha de modificación `27-11-2026 0:15:09`, tamaño de 46.902.443 bytes y resultado `Verifies`; `Verified using v2 scheme: true` confirma que la firma v2 de ese archivo es válida. Esto acredita la variante `release` y su firma, pero no sustituye una prueba de instalación y ejecución de ese APK.
+La captura de PowerShell aportada el 27 de noviembre de 2026 muestra el APK `app/build/outputs/apk/release/app-release.apk` con fecha de modificación `27-11-2026 0:15:09`, tamaño de 46.902.443 bytes y resultado `Verifies`; `Verified using v2 scheme: true` confirma que la firma v2 de ese archivo es válida. Sin embargo, ese APK es anterior a los cambios de interfaz del 13 de diciembre y no es el build final de esta revisión. La compilación `release` actual debe generarse con las variables de firma configuradas y verificarse en el mismo archivo.
 
 La captura se recibió en la conversación, pero aún no está guardada en `docs/evidencias/` ni incorporada al PDF de entrega. Añádela al documento bajo el título **Verificación de firma del APK Release** y entrega junto con ella el APK final. El almacén de firma y sus contraseñas deben conservarse en privado; no los publiques en GitHub ni los muestres en la captura.
 

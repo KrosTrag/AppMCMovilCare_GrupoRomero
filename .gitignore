@@ -10,6 +10,7 @@
 local.properties
 /app/signing/
 /app/release-key.jks
+/INSTRUCCIONES_INICIO_LOCAL.txt
 /backend/data/
 /backend/build/
 /backend/out/

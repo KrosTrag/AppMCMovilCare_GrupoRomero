@@ -11,6 +11,8 @@ MCmovil Care representa un servicio técnico de equipos TI: el cliente registra 
 - `MainActivity` configura rutas para inicio, registro, edición de solicitud, autenticación administrativa y panel.
 - `UsuarioViewModel` valida formularios, coordina operaciones de red y sincroniza los resultados recibidos con Room.
 - `TicketRepository` y `TicketApiService` encapsulan Retrofit para el backend; `ExternalCatalogApi` consume DummyJSON por separado.
+- La pantalla principal prioriza el registro y seguimiento, muestra tarjetas con imágenes y precios del catálogo, y ofrece reintento cuando falla la API externa. La pantalla administrativa valida el formato del correo y permite alternar la visibilidad de la contraseña.
+- El tema Material 3 usa una paleta propia en modo claro y oscuro para conservar colores y contraste de marca independientemente de los colores dinámicos del dispositivo.
 - `OrdenTrabajoEntity`/`OrdenDao` conservan localmente solicitudes consultadas/registradas, y no reemplazan a H2 como fuente remota.
 
 ### Spring Boot
@@ -37,7 +39,7 @@ Las pruebas Android cubren validación de formularios, registro, edición del cl
 ## Configuración de despliegue
 
 - Android usa `apiBaseUrl` Gradle property; por defecto `http://10.0.2.2:8080/` para emulador.
-- En un computador nuevo se requiere JDK 17 y Android SDK Platform 36/Build Tools 36.0.0. `local.properties` contiene la ruta local del SDK, se excluye de Git y debe generarse en cada equipo.
+- En un computador nuevo se requiere JDK 25 para el daemon de Gradle (o permitir que el resolver de Gradle lo descargue), Android SDK Platform 36 y Build Tools 36.0.0. Los microservicios usan Java 17. `local.properties` contiene la ruta local del SDK, se excluye de Git y debe generarse en cada equipo.
 - Tickets acepta `PORT` y `AUTH_SERVICE_URL`; identidad acepta `AUTH_PORT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_SESSION_HOURS`. Las credenciales administrativas solo se configuran en identidad y no se comparten con el servicio de tickets.
 - Ejecuta `:auth-service:bootRun` y `:backend:bootRun` en terminales separados; para la app en un emulador Android, configura `AUTH_SERVICE_URL=http://localhost:8081` en el proceso backend.
 - Las bases son ficheros separados y están excluidas de Git. Android Gradle Plugin requiere la configuración de firma para generar el APK release; verifica el resultado con `apksigner`. La clave privada y contraseñas se entregan por un canal privado, no en el repositorio público. En despliegues reales se recomienda HTTPS, gestión segura de secretos, límites de intentos y control del acceso de red al endpoint interno de validación.

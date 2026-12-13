@@ -59,7 +59,7 @@ class UsuarioViewModel @JvmOverloads constructor(
             _catalogoUiState.update { it.copy(cargando = true, error = null) }
             try {
                 val productos = repository.cargarProductos().map {
-                    ProductoUi(id = it.id, titulo = it.title, precio = it.price)
+                    ProductoUi(id = it.id, titulo = it.title, precio = it.price, imagenUrl = it.thumbnail)
                 }
                 _catalogoUiState.value = CatalogoUiState(productos = productos)
             } catch (error: Exception) {

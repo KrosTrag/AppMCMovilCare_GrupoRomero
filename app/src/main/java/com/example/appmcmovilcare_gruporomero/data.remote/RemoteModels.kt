@@ -38,4 +38,9 @@ data class StatusRequest(val estado: String)
 data class AdminLoginRequest(val email: String, val password: String)
 data class AdminLoginResponse(val token: String, val email: String)
 data class ProductResponse(val products: List<ProductDto>)
-data class ProductDto(val id: Int, val title: String, val price: Double)
+data class ProductDto(
+    val id: Int,
+    val title: String,
+    val price: Double,
+    val thumbnail: String? = null
+)

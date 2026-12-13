@@ -13,7 +13,8 @@ Aplicación móvil de servicio técnico para ingresar solicitudes de reparación
 - Autenticación administrativa en un segundo microservicio Spring Boot con una base H2 independiente para usuarios y sesiones.
 - Consulta y edición de la descripción del problema por el cliente, comprobando el ID de la orden y el correo asociado.
 - Inicio de sesión exclusivo para el administrador. El panel permite listar solicitudes, avanzar su estado y eliminarlas.
-- Consumo Retrofit de catálogo externo de teléfonos desde DummyJSON; si la API externa no responde, las demás funciones siguen disponibles.
+- Consumo Retrofit del catálogo externo de teléfonos desde DummyJSON, con miniaturas, precios de referencia y reintento ante fallos; las demás funciones siguen disponibles aunque la API externa no responda.
+- Interfaz Jetpack Compose con paleta de marca estable en temas claro/oscuro, navegación clara y mensajes de estado; el inicio de sesión permite validar el correo y mostrar/ocultar la contraseña.
 - Pruebas unitarias Android para validación, `UsuarioViewModel`, repositorio, contratos y mapeo, con umbral JaCoCo del 80% en la lógica de negocio móvil; backend también exige 80% en sus servicios principales.
 - Configuración Gradle para generar un APK release firmado usando variables de entorno y un almacén de claves local.
 
@@ -55,7 +56,7 @@ Se requiere Android Studio, Android SDK y JDK 25 para el daemon de Gradle (versi
 
 La primera sincronización y compilación requieren internet para descargar Gradle, el JDK 25 si no está instalado y las dependencias. La app móvil funciona en un emulador Android; para usarla en un teléfono físico configura la IP LAN del computador como `apiBaseUrl` y permite la conexión en la red local.
 
-La copia de entrega incluye el APK firmado en `ENTREGA/app-release.apk`; puede instalarse para revisar la aplicación. Para ejecutar la aplicación con los microservicios, inicia ambos servicios siguiendo los pasos siguientes y usa un emulador en el mismo computador. En OneDrive, espera a que la carpeta esté descargada localmente antes de abrirla en Android Studio.
+El APK de cada compilación release se genera en `app/build/outputs/apk/release/app-release.apk`; verifica su firma antes de entregarlo. Esta carpeta del repositorio no incluye una carpeta `ENTREGA/` con un APK binario. Para ejecutar la aplicación con los microservicios, inicia ambos servicios siguiendo los pasos siguientes y usa un emulador en el mismo computador. En OneDrive, espera a que la carpeta esté descargada localmente antes de abrirla en Android Studio.
 
 ```powershell
 $env:ADMIN_EMAIL = 'admin@tu-dominio.cl'
@@ -91,17 +92,19 @@ Credenciales de desarrollo por defecto: `admin@mcmovilcare.local` / `AdminLocal2
 
 ## APK release firmado
 
-La llave de firma es privada: se mantiene local y está excluida de Git. No subas el `.jks`, las contraseñas ni `local.properties` al repositorio público. Si aún no existe un almacén, créalo una sola vez; conserva el archivo y sus contraseñas para firmar futuras actualizaciones. Exporta sus datos al entorno antes de compilar:
+La llave de firma es privada: se mantiene local y está excluida de Git. No subas el `.jks`, las contraseñas ni `local.properties` al repositorio público. En este computador el almacén creado es `app/signing/mcmovilcare-entrega.jks` con alias `mcmovilcare-entrega`; conserva el archivo y sus contraseñas para firmar futuras actualizaciones. En otro computador, transfiere ese `.jks` por un canal privado, o crea una llave nueva con nombre distinto (nunca sobrescribas una llave que no puedas recuperar). Exporta los datos al entorno antes de compilar:
 
 ```powershell
-if (-not (Test-Path 'app\signing\mcmovilcare-release.jks')) {
-    New-Item -ItemType Directory -Force 'app\signing'
-    keytool -genkeypair -v -keystore 'app\signing\mcmovilcare-release.jks' -alias 'mcmovilcare' -keyalg RSA -keysize 2048 -validity 10000
-}
-$env:RELEASE_KEYSTORE = (Resolve-Path 'app\signing\mcmovilcare-release.jks').Path
-$env:RELEASE_KEY_ALIAS = 'mcmovilcare'
-$env:RELEASE_STORE_PASSWORD = 'TU_CLAVE_DEL_ALMACEN'
-$env:RELEASE_KEY_PASSWORD = 'TU_CLAVE_DE_LA_LLAVE'
+$keystore = 'app\signing\mcmovilcare-entrega.jks'
+if (-not (Test-Path $keystore)) { throw 'No se encontró el almacén privado. Cópialo de forma segura o crea uno nuevo con otro nombre.' }
+$env:RELEASE_KEYSTORE = (Resolve-Path $keystore).Path
+$env:RELEASE_KEY_ALIAS = 'mcmovilcare-entrega'
+$storeSecure = Read-Host 'Contraseña del almacén' -AsSecureString
+$storeCredential = New-Object System.Net.NetworkCredential('', $storeSecure)
+$env:RELEASE_STORE_PASSWORD = $storeCredential.Password
+$keySecure = Read-Host 'Contraseña de la llave' -AsSecureString
+$keyCredential = New-Object System.Net.NetworkCredential('', $keySecure)
+$env:RELEASE_KEY_PASSWORD = $keyCredential.Password
 .\gradlew.bat ':app:assembleRelease'
 ```
 

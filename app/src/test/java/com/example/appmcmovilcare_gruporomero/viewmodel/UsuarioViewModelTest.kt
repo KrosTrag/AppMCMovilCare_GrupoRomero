@@ -156,6 +156,10 @@ class UsuarioViewModelTest {
         assertEquals(1, repository.catalogRequests)
         assertEquals("Teléfono", viewModel.catalogoUiState.value.productos.single().titulo)
         assertEquals(499.99, viewModel.catalogoUiState.value.productos.single().precio, 0.0)
+        assertEquals(
+            "https://cdn.example.com/telefono.jpg",
+            viewModel.catalogoUiState.value.productos.single().imagenUrl
+        )
         assertFalse(viewModel.catalogoUiState.value.cargando)
 
         val failedViewModel = crearViewModel(
@@ -349,7 +353,7 @@ private class FakeTicketDataSource : TicketDataSource {
     override suspend fun cargarProductos(): List<ProductDto> {
         catalogRequests++
         catalogError?.let { throw it }
-        return listOf(ProductDto(1, "Teléfono", 499.99))
+        return listOf(ProductDto(1, "Teléfono", 499.99, "https://cdn.example.com/telefono.jpg"))
     }
 }
 

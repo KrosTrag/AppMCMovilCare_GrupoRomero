@@ -37,7 +37,8 @@ data class AdminUiState(
 data class ProductoUi(
     val id: Int,
     val titulo: String,
-    val precio: Double
+    val precio: Double,
+    val imagenUrl: String? = null
 )
 
 data class CatalogoUiState(
