@@ -11,7 +11,7 @@ import java.time.Instant;
 @Table(name = "admin_sessions")
 public class AdminSession {
     @Id
-    @Column(length = 36)
+    @Column(length = 64)
     private String token;
 
     @Column(nullable = false)
@@ -20,15 +20,31 @@ public class AdminSession {
     @Column(nullable = false)
     private Instant expiresAt;
 
+    @Column(length = 32)
+    private String role;
+
     protected AdminSession() { }
 
     public AdminSession(String token, String email, Instant expiresAt) {
+        this(token, email, expiresAt, AccountRole.ADMINISTRADOR);
+    }
+
+    public AdminSession(String token, String email, Instant expiresAt, AccountRole role) {
         this.token = token;
         this.email = email;
         this.expiresAt = expiresAt;
+        this.role = role.name();
     }
 
     public Instant expiresAt() {
         return expiresAt;
+    }
+
+    public String email() {
+        return email;
+    }
+
+    public AccountRole role() {
+        return role == null ? AccountRole.ADMINISTRADOR : AccountRole.valueOf(role);
     }
 }

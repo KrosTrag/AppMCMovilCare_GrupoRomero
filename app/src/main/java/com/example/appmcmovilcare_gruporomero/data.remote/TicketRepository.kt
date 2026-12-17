@@ -4,15 +4,34 @@ class TicketRepository(
     private val ticketApi: TicketApiService = ApiClient.tickets,
     private val catalogApi: ExternalCatalogApi = ApiClient.catalog
 ) : TicketDataSource {
-    override suspend fun crear(request: CreateTicketRequest) = ticketApi.crear(request)
+    override suspend fun crear(token: String, request: CreateTicketRequest) =
+        ticketApi.crear("Bearer $token", request)
 
-    override suspend fun buscarParaCliente(id: String, email: String) = ticketApi.buscarParaCliente(id, email)
+    override suspend fun buscarParaCliente(token: String, id: String) =
+        ticketApi.buscarParaCliente("Bearer $token", id)
 
-    override suspend fun editarProblema(id: String, email: String, diagnostico: String) =
-        ticketApi.editarProblema(id, email, EditProblemRequest(diagnostico))
+    override suspend fun editarProblema(token: String, id: String, diagnostico: String) =
+        ticketApi.editarProblema("Bearer $token", id, EditProblemRequest(diagnostico))
 
     override suspend fun iniciarSesion(email: String, password: String) =
-        ticketApi.iniciarSesion(AdminLoginRequest(email, password))
+        ticketApi.iniciarSesionCuenta(AccountLoginRequest(email, password))
+
+    override suspend fun registrarCuenta(fullName: String, email: String, password: String) =
+        ticketApi.registrarCuenta(AccountRegistrationRequest(fullName, email, password))
+
+    override suspend fun solicitarRecuperacion(email: String) =
+        ticketApi.solicitarRecuperacion(RecoveryRequest(email))
+
+    override suspend fun confirmarRecuperacion(email: String, recoveryCode: String, newPassword: String) =
+        ticketApi.confirmarRecuperacion(RecoveryConfirmationRequest(email, recoveryCode, newPassword))
+
+    override suspend fun consultarPerfil(token: String) = ticketApi.consultarPerfil("Bearer $token")
+
+    override suspend fun actualizarPerfil(token: String, fullName: String) =
+        ticketApi.actualizarPerfil("Bearer $token", ProfileUpdateRequest(fullName))
+
+    override suspend fun crearCuentaPersonal(token: String, request: StaffAccountRequest) =
+        ticketApi.crearCuentaPersonal("Bearer $token", request)
 
     override suspend fun listarAdministrador(token: String) =
         ticketApi.listarAdministrador("Bearer $token").map(TicketDto::toEntity)

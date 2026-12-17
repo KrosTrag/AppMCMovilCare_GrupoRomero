@@ -16,8 +16,9 @@ Esta guía es una plantilla para crear evidencia real de planificación; no afir
 | Tarjeta | Criterio de aceptación | Evidencia para adjuntar |
 |---|---|---|
 | Implementar registro y navegación Android | El formulario valida datos y registra una orden en el servicio de tickets. | Captura del flujo y referencia al commit. |
-| Implementar consulta y edición del cliente | El cliente encuentra su orden con ID/correo y actualiza el problema. | Captura antes/después y referencia al commit. |
-| Implementar acceso y panel de administrador | La sesión permite listar, cambiar estados y eliminar órdenes; logout invalida la sesión. | Capturas de sesión/panel y referencia al commit. |
+| Implementar consulta y edición del cliente | El cliente autenticado consulta y modifica solo sus propias solicitudes. | Captura antes/después y referencia al commit. |
+| Implementar cuentas y permisos | Registro cliente, recuperación, perfil y roles cliente/recepción/técnico/administrador con autorización backend. | Capturas de flujos y pruebas de permisos. |
+| Implementar panel por rol | Recepción lista, técnico actualiza estados y administrador gestiona/elimina y crea personal. | Capturas del panel por rol y pruebas de API. |
 | Desarrollar microservicio de tickets | Endpoints CRUD funcionales y base H2 exclusiva de tickets. | Enlace de pruebas y referencia al commit. |
 | Desarrollar microservicio de autenticación | Login, sesiones, expiración y base H2 independiente. | Enlace de pruebas y referencia al commit. |
 | Integrar API externa | El catálogo DummyJSON aparece en la interfaz sin bloquear los flujos propios si falla. | Captura de catálogo y referencia al commit. |
@@ -27,4 +28,4 @@ Esta guía es una plantilla para crear evidencia real de planificación; no afir
 
 ## Evidencia pendiente
 
-La tabla solo propone trabajo para registrar. Para acreditar Trello, Anthony debe crear el tablero, registrar/mover las tarjetas según su estado real y adjuntar las capturas o el enlace del tablero. No publiques contraseñas, llaves `.jks` ni datos personales de terceros.
+La tabla solo propone trabajo para registrar. Para acreditar Trello, Anthony debe mantener el tablero real, registrar/mover las tarjetas según su estado y adjuntar capturas o el enlace. La pauta solicita trabajo en parejas; como el proyecto es individual, se debe solicitar confirmación al docente y no inventar una segunda persona. No publiques contraseñas, llaves `.jks` ni datos personales de terceros.

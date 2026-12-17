@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/admin/tickets")
@@ -29,21 +30,22 @@ public class AdminTicketController {
 
     @GetMapping
     public List<TicketResponse> listar(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        authService.validarToken(AdminAuthController.token(authorization));
+        authService.exigirRol(AdminAuthController.token(authorization),
+                Set.of("RECEPCIONISTA", "TECNICO", "ADMINISTRADOR"));
         return ticketService.listarParaAdministrador();
     }
 
     @PatchMapping("/{id}/status")
     public TicketResponse cambiarEstado(@RequestHeader(value = "Authorization", required = false) String authorization,
                                         @PathVariable String id, @Valid @RequestBody StatusRequest request) {
-        authService.validarToken(AdminAuthController.token(authorization));
+        authService.exigirRol(AdminAuthController.token(authorization), Set.of("TECNICO", "ADMINISTRADOR"));
         return ticketService.cambiarEstado(id, request.estado());
     }
 
     @DeleteMapping("/{id}")
     public void eliminar(@RequestHeader(value = "Authorization", required = false) String authorization,
                          @PathVariable String id) {
-        authService.validarToken(AdminAuthController.token(authorization));
+        authService.exigirRol(AdminAuthController.token(authorization), Set.of("ADMINISTRADOR"));
         ticketService.eliminar(id);
     }
 }

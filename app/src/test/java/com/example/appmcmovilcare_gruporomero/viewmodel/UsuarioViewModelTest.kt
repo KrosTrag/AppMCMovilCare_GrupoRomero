@@ -3,9 +3,12 @@ package com.example.appmcmovilcare_gruporomero.viewmodel
 import android.app.Application
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenDao
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenTrabajoEntity
-import com.example.appmcmovilcare_gruporomero.data.remote.AdminLoginResponse
+import com.example.appmcmovilcare_gruporomero.data.remote.AccountLoginResponse
 import com.example.appmcmovilcare_gruporomero.data.remote.CreateTicketRequest
 import com.example.appmcmovilcare_gruporomero.data.remote.ProductDto
+import com.example.appmcmovilcare_gruporomero.data.remote.ProfileResponse
+import com.example.appmcmovilcare_gruporomero.data.remote.RecoveryResponse
+import com.example.appmcmovilcare_gruporomero.data.remote.StaffAccountRequest
 import com.example.appmcmovilcare_gruporomero.data.remote.TicketDataSource
 import com.example.appmcmovilcare_gruporomero.data.remote.TicketDto
 import com.example.appmcmovilcare_gruporomero.model.AdminUiState
@@ -64,6 +67,7 @@ class UsuarioViewModelTest {
 
         viewModel.onDiagnosticoChanged(" No enciende ")
         viewModel.onImagenCapturada("content://evidencia/12")
+        viewModel.iniciarSesionAdministrador("ana@example.com", "secreto") { }
         viewModel.guardarOrden { exitoso = true }
 
         assertEquals(
@@ -86,6 +90,7 @@ class UsuarioViewModelTest {
         val repository = FakeTicketDataSource().apply { createError = IOException("offline") }
         val viewModel = crearViewModel(FakeOrdenDao(), repository)
         completarFormulario(viewModel)
+        viewModel.iniciarSesionAdministrador("ana@example.com", "secreto") { }
 
         viewModel.guardarOrden { }
 
@@ -105,14 +110,16 @@ class UsuarioViewModelTest {
         val viewModel = crearViewModel(dao, repository)
 
         viewModel.buscarSolicitudCliente()
-        assertEquals("Ingresa el número de solicitud y el correo registrado", viewModel.edicionUiState.value.error)
+        assertEquals("Ingresa el número de solicitud", viewModel.edicionUiState.value.error)
 
         viewModel.onEditIdChanged(" OT-12 ")
-        viewModel.onEditEmailChanged(" ana@example.com ")
+        viewModel.buscarSolicitudCliente()
+        assertEquals("Inicia sesión con tu cuenta de cliente para consultar la solicitud", viewModel.edicionUiState.value.error)
+        viewModel.iniciarSesionAdministrador("ana@example.com", "secreto") { }
         viewModel.buscarSolicitudCliente()
         assertTrue(viewModel.edicionUiState.value.solicitudEncontrada)
         assertEquals("OT-12", repository.searchedId)
-        assertEquals("ana@example.com", repository.searchedEmail)
+        assertEquals("customer-token", repository.searchedToken)
         assertEquals("No enciende", viewModel.edicionUiState.value.problema)
 
         viewModel.onEditProblemChanged(" ")
@@ -131,11 +138,11 @@ class UsuarioViewModelTest {
     fun informaErroresDePropiedadYSolicitudNoEncontrada() = runTest(dispatcher) {
         val repository = FakeTicketDataSource().apply { searchError = httpError(403) }
         val viewModel = crearViewModel(FakeOrdenDao(), repository)
+        viewModel.iniciarSesionAdministrador("ana@example.com", "secreto") { }
         viewModel.onEditIdChanged("OT-12")
-        viewModel.onEditEmailChanged("otro@example.com")
 
         viewModel.buscarSolicitudCliente()
-        assertEquals("Los datos no corresponden a esta solicitud.", viewModel.edicionUiState.value.error)
+        assertEquals("No tienes permiso o la solicitud no pertenece a esta cuenta.", viewModel.edicionUiState.value.error)
 
         repository.searchError = null
         viewModel.buscarSolicitudCliente()
@@ -240,6 +247,31 @@ class UsuarioViewModelTest {
         assertEquals("sesión vencida", repository.logoutError?.localizedMessage)
     }
 
+    @Test
+    fun registraCuentaRecuperaClaveActualizaPerfilYPermiteCrearPersonal() = runTest(dispatcher) {
+        val repository = FakeTicketDataSource()
+        val viewModel = crearViewModel(FakeOrdenDao(), repository)
+        var registroExitoso = false
+        viewModel.registrarCuenta("Ana", "ana@example.com", "Password123") { registroExitoso = true }
+        assertTrue(registroExitoso)
+        assertEquals("ana@example.com", repository.registeredEmail)
+
+        viewModel.solicitarRecuperacion("ana@example.com")
+        assertEquals("codigo-demo", viewModel.accountUiState.value.recoveryCode)
+        var recoveryCompleted = false
+        viewModel.confirmarRecuperacion("ana@example.com", "codigo-demo", "NuevaClave123") {
+            recoveryCompleted = true
+        }
+        assertTrue(recoveryCompleted)
+        assertEquals("NuevaClave123", repository.newPassword)
+
+        viewModel.iniciarSesionAdministrador("admin@example.com", "secreto") { }
+        viewModel.actualizarPerfil("Administrador actualizado")
+        assertEquals("Administrador actualizado", viewModel.adminUiState.value.fullName)
+        viewModel.crearCuentaPersonal("Técnico", "tech@example.com", "Tecnico123", "TECNICO")
+        assertEquals("TECNICO", repository.createdStaff?.role)
+    }
+
     private fun crearViewModel(dao: FakeOrdenDao, repository: FakeTicketDataSource) =
         UsuarioViewModel(mock(Application::class.java), dao, repository)
 
@@ -291,9 +323,12 @@ private class FakeTicketDataSource : TicketDataSource {
     val ticket = TicketDto("OT-12", "Ana Pérez", "ana@example.com", "Laptop", "SN-12", "No enciende", "Ingresado", true)
     var createRequest: CreateTicketRequest? = null
     var searchedId: String? = null
-    var searchedEmail: String? = null
+    var searchedToken: String? = null
     var editedProblem: String? = null
     var loginEmail: String? = null
+    var registeredEmail: String? = null
+    var newPassword: String? = null
+    var createdStaff: StaffAccountRequest? = null
     var closedToken: String? = null
     var catalogRequests = 0
     var createError: Exception? = null
@@ -306,29 +341,54 @@ private class FakeTicketDataSource : TicketDataSource {
     var logoutError: Exception? = null
     var catalogError: Exception? = null
 
-    override suspend fun crear(request: CreateTicketRequest): TicketDto {
+    override suspend fun crear(token: String, request: CreateTicketRequest): TicketDto {
         createRequest = request
         createError?.let { throw it }
         return ticket
     }
 
-    override suspend fun buscarParaCliente(id: String, email: String): TicketDto {
+    override suspend fun buscarParaCliente(token: String, id: String): TicketDto {
         searchedId = id
-        searchedEmail = email
+        searchedToken = token
         searchError?.let { throw it }
         return ticket
     }
 
-    override suspend fun editarProblema(id: String, email: String, diagnostico: String): TicketDto {
+    override suspend fun editarProblema(token: String, id: String, diagnostico: String): TicketDto {
         editedProblem = diagnostico
         editError?.let { throw it }
         return ticket.copy(diagnostico = diagnostico)
     }
 
-    override suspend fun iniciarSesion(email: String, password: String): AdminLoginResponse {
+    override suspend fun iniciarSesion(email: String, password: String): AccountLoginResponse {
         loginEmail = email
         loginError?.let { throw it }
-        return AdminLoginResponse("admin-token", email)
+        val isClient = email == "ana@example.com"
+        return AccountLoginResponse(
+            if (isClient) "customer-token" else "admin-token",
+            email,
+            if (isClient) "Ana Pérez" else "Administrador",
+            if (isClient) "CLIENTE" else "ADMINISTRADOR"
+        )
+    }
+
+    override suspend fun registrarCuenta(fullName: String, email: String, password: String) {
+        registeredEmail = email
+    }
+
+    override suspend fun solicitarRecuperacion(email: String) = RecoveryResponse("Si existe", "codigo-demo")
+
+    override suspend fun confirmarRecuperacion(email: String, recoveryCode: String, newPassword: String) {
+        this.newPassword = newPassword
+    }
+
+    override suspend fun consultarPerfil(token: String) = ProfileResponse("admin@example.com", "Administrador", "ADMINISTRADOR")
+
+    override suspend fun actualizarPerfil(token: String, fullName: String) =
+        ProfileResponse("admin@example.com", fullName, "ADMINISTRADOR")
+
+    override suspend fun crearCuentaPersonal(token: String, request: StaffAccountRequest) {
+        createdStaff = request
     }
 
     override suspend fun listarAdministrador(token: String): List<OrdenTrabajoEntity> {

@@ -15,22 +15,24 @@ class TicketRepositoryTest {
     fun crearEnviaLaSolicitudYDevuelveLaOrden() = runBlocking {
         val request = CreateTicketRequest("Ana Pérez", "ana@example.com", "Laptop", "SN-10", "No enciende")
 
-        val result = repository.crear(request)
+        val result = repository.crear("token-123", request)
+
+        assertEquals("Bearer token-123", api.createAuthorization)
 
         assertEquals(request, api.createRequest)
         assertEquals(api.ticket, result)
     }
 
     @Test
-    fun buscarYEditarUsanElIdentificadorCorreoYProblemaDelCliente() = runBlocking {
-        val found = repository.buscarParaCliente("OT-10", "ana@example.com")
-        val updated = repository.editarProblema("OT-10", "ana@example.com", "Se apaga al iniciar")
+    fun buscarYEditarUsanSesionIdentificadorYProblemaDelCliente() = runBlocking {
+        val found = repository.buscarParaCliente("token-123", "OT-10")
+        val updated = repository.editarProblema("token-123", "OT-10", "Se apaga al iniciar")
 
         assertEquals("OT-10", api.searchedId)
-        assertEquals("ana@example.com", api.searchedEmail)
+        assertEquals("Bearer token-123", api.searchAuthorization)
         assertEquals(api.ticket, found)
         assertEquals("OT-10", api.editedId)
-        assertEquals("ana@example.com", api.editedEmail)
+        assertEquals("Bearer token-123", api.editAuthorization)
         assertEquals(EditProblemRequest("Se apaga al iniciar"), api.editRequest)
         assertEquals(api.ticket, updated)
     }
@@ -43,8 +45,8 @@ class TicketRepositoryTest {
         repository.eliminar("token-123", "OT-10")
         repository.cerrarSesion("token-123")
 
-        assertEquals(AdminLoginRequest("admin@example.com", "secreto"), api.loginRequest)
-        assertEquals(AdminLoginResponse("token-123", "admin@example.com"), login)
+        assertEquals(AccountLoginRequest("admin@example.com", "secreto"), api.accountLoginRequest)
+        assertEquals(AccountLoginResponse("token-123", "admin@example.com", "Admin", "ADMINISTRADOR"), login)
         assertEquals("Bearer token-123", api.listAuthorization)
         assertEquals(listOf(api.ticket.toEntity()), tickets)
         assertEquals("Bearer token-123", api.statusAuthorization)
@@ -78,6 +80,28 @@ class TicketRepositoryTest {
         assertTrue(entity.requiereAutorizacion)
         assertNull(entity.imagenEvidenciaUri)
     }
+
+    @Test
+    fun reenviaRegistroRecuperacionPerfilYCreacionDePersonal() = runBlocking {
+        repository.registrarCuenta("Ana", "ana@example.com", "Password123")
+        val recovery = repository.solicitarRecuperacion("ana@example.com")
+        repository.confirmarRecuperacion("ana@example.com", "code", "Password456")
+        val profile = repository.consultarPerfil("token-123")
+        val updated = repository.actualizarPerfil("token-123", "Ana Actualizada")
+        val staffRequest = StaffAccountRequest("Técnico", "tech@example.com", "Password789", "TECNICO")
+        repository.crearCuentaPersonal("token-123", staffRequest)
+
+        assertEquals(AccountRegistrationRequest("Ana", "ana@example.com", "Password123"), api.registrationRequest)
+        assertEquals("Si existe", recovery.message)
+        assertEquals(RecoveryRequest("ana@example.com"), api.recoveryRequest)
+        assertEquals(RecoveryConfirmationRequest("ana@example.com", "code", "Password456"), api.confirmationRequest)
+        assertEquals("Bearer token-123", api.profileAuthorization)
+        assertEquals("Ana", profile.fullName)
+        assertEquals("Bearer token-123", api.profileUpdateAuthorization)
+        assertEquals(ProfileUpdateRequest("Ana Actualizada"), api.profileUpdateRequest)
+        assertEquals("Bearer token-123", api.staffAuthorization)
+        assertEquals(staffRequest, api.staffRequest)
+    }
 }
 
 private class FakeTicketApiService : TicketApiService {
@@ -92,12 +116,22 @@ private class FakeTicketApiService : TicketApiService {
         requiereAutorizacion = true
     )
     var createRequest: CreateTicketRequest? = null
+    var createAuthorization: String? = null
+    var searchAuthorization: String? = null
     var searchedId: String? = null
-    var searchedEmail: String? = null
     var editedId: String? = null
-    var editedEmail: String? = null
+    var editAuthorization: String? = null
     var editRequest: EditProblemRequest? = null
     var loginRequest: AdminLoginRequest? = null
+    var accountLoginRequest: AccountLoginRequest? = null
+    var registrationRequest: AccountRegistrationRequest? = null
+    var recoveryRequest: RecoveryRequest? = null
+    var confirmationRequest: RecoveryConfirmationRequest? = null
+    var profileAuthorization: String? = null
+    var profileUpdateAuthorization: String? = null
+    var profileUpdateRequest: ProfileUpdateRequest? = null
+    var staffAuthorization: String? = null
+    var staffRequest: StaffAccountRequest? = null
     var listAuthorization: String? = null
     var statusAuthorization: String? = null
     var statusId: String? = null
@@ -106,20 +140,21 @@ private class FakeTicketApiService : TicketApiService {
     var deletedId: String? = null
     var logoutAuthorization: String? = null
 
-    override suspend fun crear(request: CreateTicketRequest): TicketDto {
+    override suspend fun crear(authorization: String, request: CreateTicketRequest): TicketDto {
+        createAuthorization = authorization
         createRequest = request
         return ticket
     }
 
-    override suspend fun buscarParaCliente(id: String, email: String): TicketDto {
+    override suspend fun buscarParaCliente(authorization: String, id: String): TicketDto {
+        searchAuthorization = authorization
         searchedId = id
-        searchedEmail = email
         return ticket
     }
 
-    override suspend fun editarProblema(id: String, email: String, request: EditProblemRequest): TicketDto {
+    override suspend fun editarProblema(authorization: String, id: String, request: EditProblemRequest): TicketDto {
+        editAuthorization = authorization
         editedId = id
-        editedEmail = email
         editRequest = request
         return ticket
     }
@@ -127,6 +162,40 @@ private class FakeTicketApiService : TicketApiService {
     override suspend fun iniciarSesion(request: AdminLoginRequest): AdminLoginResponse {
         loginRequest = request
         return AdminLoginResponse("token-123", request.email)
+    }
+
+    override suspend fun registrarCuenta(request: AccountRegistrationRequest) {
+        registrationRequest = request
+    }
+
+    override suspend fun iniciarSesionCuenta(request: AccountLoginRequest): AccountLoginResponse {
+        accountLoginRequest = request
+        return AccountLoginResponse("token-123", request.email, "Admin", "ADMINISTRADOR")
+    }
+
+    override suspend fun solicitarRecuperacion(request: RecoveryRequest): RecoveryResponse {
+        recoveryRequest = request
+        return RecoveryResponse("Si existe", "code")
+    }
+
+    override suspend fun confirmarRecuperacion(request: RecoveryConfirmationRequest) {
+        confirmationRequest = request
+    }
+
+    override suspend fun consultarPerfil(authorization: String): ProfileResponse {
+        profileAuthorization = authorization
+        return ProfileResponse("ana@example.com", "Ana", "CLIENTE")
+    }
+
+    override suspend fun actualizarPerfil(authorization: String, request: ProfileUpdateRequest): ProfileResponse {
+        profileUpdateAuthorization = authorization
+        profileUpdateRequest = request
+        return ProfileResponse("ana@example.com", request.fullName, "CLIENTE")
+    }
+
+    override suspend fun crearCuentaPersonal(authorization: String, request: StaffAccountRequest) {
+        staffAuthorization = authorization
+        staffRequest = request
     }
 
     override suspend fun cerrarSesion(authorization: String) {

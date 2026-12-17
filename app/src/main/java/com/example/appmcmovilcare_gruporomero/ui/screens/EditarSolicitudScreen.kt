@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 
@@ -39,23 +36,12 @@ fun EditarSolicitudScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Para proteger tu solicitud, ingresa su número y el correo usado al registrarla.")
+            Text("Inicia sesión con la cuenta propietaria de la solicitud para consultarla o editar el problema.")
             OutlinedTextField(
                 value = state.id,
                 onValueChange = viewModel::onEditIdChanged,
                 label = { Text("Número de solicitud (OT-…)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = state.correo,
-                onValueChange = viewModel::onEditEmailChanged,
-                label = { Text("Correo registrado") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done
-                ),
                 modifier = Modifier.fillMaxWidth()
             )
             Button(

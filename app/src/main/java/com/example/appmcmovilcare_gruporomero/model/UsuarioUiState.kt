@@ -29,9 +29,19 @@ data class EdicionUiState(
 
 data class AdminUiState(
     val token: String? = null,
+    val email: String? = null,
+    val fullName: String? = null,
+    val role: String? = null,
     val solicitudes: List<com.example.appmcmovilcare_gruporomero.data.local.OrdenTrabajoEntity> = emptyList(),
     val cargando: Boolean = false,
     val error: String? = null
+)
+
+data class AccountUiState(
+    val cargando: Boolean = false,
+    val error: String? = null,
+    val mensaje: String? = null,
+    val recoveryCode: String? = null
 )
 
 data class ProductoUi(

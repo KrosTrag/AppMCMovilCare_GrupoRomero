@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -14,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -23,8 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenTrabajoEntity
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
@@ -35,17 +42,68 @@ private val estadosOrden = listOf("Ingresado", "En Diagnóstico", "Esperando Aut
 @Composable
 fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit) {
     val state by viewModel.adminUiState.collectAsState()
+    val accountState by viewModel.accountUiState.collectAsState()
+    var staffName by remember { mutableStateOf("") }
+    var staffEmail by remember { mutableStateOf("") }
+    var staffPassword by remember { mutableStateOf("") }
+    var staffRole by remember { mutableStateOf("TECNICO") }
     LaunchedEffect(state.token) {
         if (state.token != null && state.solicitudes.isEmpty()) viewModel.cargarSolicitudesAdministrador()
     }
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Solicitudes · Administrador") },
+            title = { Text("Solicitudes · ${state.role?.let(::rolLegible).orEmpty()}") },
             actions = { TextButton(onClick = { viewModel.cerrarSesionAdministrador(onCerrarSesion) }) { Text("Cerrar sesión") } }
         )
     }) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (state.role == "ADMINISTRADOR") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Crear cuenta de personal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = staffName,
+                            onValueChange = { staffName = it },
+                            label = { Text("Nombre") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = staffEmail,
+                            onValueChange = { staffEmail = it },
+                            label = { Text("Correo del personal") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = staffPassword,
+                            onValueChange = { staffPassword = it },
+                            label = { Text("Contraseña (mínimo 8 caracteres)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { staffRole = "RECEPCIONISTA" }) { Text("Recepción") }
+                            OutlinedButton(onClick = { staffRole = "TECNICO" }) { Text("Técnico") }
+                        }
+                        Text("Rol seleccionado: ${rolLegible(staffRole)}")
+                        accountState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        accountState.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                        Button(
+                            onClick = { viewModel.crearCuentaPersonal(staffName, staffEmail, staffPassword, staffRole) },
+                            enabled = staffName.isNotBlank() && staffEmail.contains('@') && staffPassword.length >= 8 && !accountState.cargando,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Crear cuenta") }
+                    }
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -68,7 +126,9 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
                         AdminTicketCard(
                             ticket = ticket,
                             onCambiarEstado = { viewModel.cambiarEstadoAdministrador(ticket.id, siguienteEstado(ticket.estado)) },
-                            onEliminar = { viewModel.eliminarSolicitudAdministrador(ticket.id) }
+                            onEliminar = { viewModel.eliminarSolicitudAdministrador(ticket.id) },
+                            puedeCambiarEstado = state.role == "TECNICO" || state.role == "ADMINISTRADOR",
+                            puedeEliminar = state.role == "ADMINISTRADOR"
                         )
                     }
                 }
@@ -78,19 +138,35 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
 }
 
 @Composable
-private fun AdminTicketCard(ticket: OrdenTrabajoEntity, onCambiarEstado: () -> Unit, onEliminar: () -> Unit) {
+private fun AdminTicketCard(
+    ticket: OrdenTrabajoEntity,
+    onCambiarEstado: () -> Unit,
+    onEliminar: () -> Unit,
+    puedeCambiarEstado: Boolean,
+    puedeEliminar: Boolean
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${ticket.id} · ${ticket.estado}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("${ticket.clienteNombre} · ${ticket.correoCliente}")
             Text("${ticket.equipoModelo} · Serie ${ticket.numeroSerie}")
             Text("Problema: ${ticket.diagnostico}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onCambiarEstado) { Text("Avanzar estado") }
-                OutlinedButton(onClick = onEliminar) { Text("Eliminar") }
+            if (puedeCambiarEstado || puedeEliminar) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (puedeCambiarEstado) Button(onClick = onCambiarEstado) { Text("Avanzar estado") }
+                    if (puedeEliminar) OutlinedButton(onClick = onEliminar) { Text("Eliminar") }
+                }
             }
         }
     }
+}
+
+private fun rolLegible(role: String): String = when (role) {
+    "CLIENTE" -> "Cliente"
+    "RECEPCIONISTA" -> "Recepcionista"
+    "TECNICO" -> "Técnico"
+    "ADMINISTRADOR" -> "Administrador"
+    else -> role
 }
 
 private fun siguienteEstado(actual: String): String {

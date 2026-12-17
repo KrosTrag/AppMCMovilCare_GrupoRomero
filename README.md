@@ -10,9 +10,10 @@ Aplicación móvil de servicio técnico para ingresar solicitudes de reparación
 
 - Registro de solicitudes de diagnóstico desde Android con Kotlin y Jetpack Compose.
 - Persistencia remota de órdenes en un microservicio Spring Boot con su propia base H2; Room mantiene una copia local de las solicitudes consultadas.
-- Autenticación administrativa en un segundo microservicio Spring Boot con una base H2 independiente para usuarios y sesiones.
-- Consulta y edición de la descripción del problema por el cliente, comprobando el ID de la orden y el correo asociado.
-- Inicio de sesión exclusivo para el administrador. El panel permite listar solicitudes, avanzar su estado y eliminarlas.
+- Cuentas con registro de clientes, login, recuperación de contraseña de un solo uso y edición de perfil; las contraseñas usan BCrypt y las sesiones se almacenan como hashes.
+- Cuatro roles con privilegios distintos: cliente (sus propias solicitudes), recepción (lectura), técnico (lectura y cambio de estado) y administrador (gestión completa y creación de personal).
+- Consulta y edición de problemas protegidas por sesión y propiedad de la cuenta; no se usa el correo proporcionado por el cliente como autenticación.
+- El administrador puede listar, cambiar estados y eliminar solicitudes; el panel solo muestra acciones permitidas al rol activo.
 - Consumo Retrofit del catálogo externo de teléfonos desde DummyJSON, con miniaturas, precios de referencia y reintento ante fallos; las demás funciones siguen disponibles aunque la API externa no responda.
 - Interfaz Jetpack Compose con paleta de marca estable en temas claro/oscuro, navegación clara y mensajes de estado; el inicio de sesión permite validar el correo y mostrar/ocultar la contraseña.
 - Pruebas unitarias Android para validación, `UsuarioViewModel`, repositorio, contratos y mapeo, con umbral JaCoCo del 80% en la lógica de negocio móvil; backend también exige 80% en sus servicios principales.
@@ -22,7 +23,7 @@ Aplicación móvil de servicio técnico para ingresar solicitudes de reparación
 
 - `app/`: cliente Android Kotlin/Compose, Retrofit, Room y navegación.
 - `backend/`: microservicio Spring Boot REST para solicitudes, con JPA y base H2 exclusiva de tickets.
-- `auth-service/`: microservicio Spring Boot para login y sesiones de administrador, con JPA y base H2 exclusiva de autenticación.
+- `auth-service/`: microservicio Spring Boot para cuentas, autenticación, roles y recuperación, con JPA y base H2 exclusiva de identidad.
 - Los servicios no comparten tablas ni base de datos; el backend de tickets consulta al servicio de autenticación para autorizar el panel.
 - Contexto EFT: recepción de equipos y seguimiento de problemas de hardware/software, manteniendo separados los permisos del administrador y del cliente.
 
@@ -32,16 +33,25 @@ Microservicio propio (base URL Android por defecto: `http://10.0.2.2:8080/`):
 
 | Método | Endpoint | Acceso | Propósito |
 |---|---|---|---|
-| `POST` | `/api/tickets` | Público | Registrar solicitud |
-| `GET` | `/api/tickets/{id}?email={correo}` | Cliente | Consultar solicitud con ID y correo |
-| `PUT` | `/api/tickets/{id}?email={correo}` | Cliente | Modificar solo la descripción del problema |
-| `POST` | `/api/auth/admin` | Público | Iniciar sesión y emitir token de administrador |
-| `POST` | `/api/auth/admin/logout` | Administrador | Invalidar token de sesión |
-| `GET` | `/api/admin/tickets` | Administrador | Listar todas las órdenes |
-| `PATCH` | `/api/admin/tickets/{id}/status` | Administrador | Cambiar estado |
+| `POST` | `/api/auth/accounts` | Público | Registrar cuenta de cliente (no acepta roles privilegiados) |
+| `POST` | `/api/auth/login` | Público | Iniciar sesión para cualquiera de los cuatro roles |
+| `POST` | `/api/auth/recovery` | Público | Solicitar código de recuperación (respuesta no revela si existe el correo) |
+| `POST` | `/api/auth/recovery/confirm` | Público | Restablecer contraseña con código válido de un solo uso |
+| `GET`, `PATCH` | `/api/auth/profile` | Sesión válida | Consultar/actualizar nombre de perfil |
+| `POST` | `/api/admin/accounts` | Administrador | Crear cuenta de recepción o técnico |
+| `POST` | `/api/tickets` | Cliente autenticado | Registrar solicitud bajo la identidad de la sesión |
+| `GET` | `/api/tickets/{id}` | Cliente propietario | Consultar su solicitud mediante ID y Bearer token |
+| `PUT` | `/api/tickets/{id}` | Cliente propietario | Modificar solo la descripción del problema |
+| `POST` | `/api/auth/admin/logout` | Sesión válida | Invalidar token de sesión |
+| `GET` | `/api/admin/tickets` | Recepción, técnico o administrador | Listar órdenes |
+| `PATCH` | `/api/admin/tickets/{id}/status` | Técnico o administrador | Cambiar estado |
 | `DELETE` | `/api/admin/tickets/{id}` | Administrador | Eliminar solicitud |
 
-El microservicio de tickets usa H2 persistente en `backend/data/`; autenticación guarda usuarios y sesiones (contraseñas con BCrypt y sesiones con vencimiento) en `auth-service/data/`. El catálogo externo se consume desde `https://dummyjson.com/products/category/smartphones?limit=5`.
+El servicio de autenticación también expone `GET /internal/sessions/current` y `POST /internal/sessions/validate` para el backend; no son endpoints para la app. Cada endpoint de cuenta/ticket protegido requiere `Authorization: Bearer <token>`.
+
+En modo local, la recuperación puede incluir el código en la respuesta para facilitar la demostración. Para producción configura SMTP y `RECOVERY_EXPOSE_TOKEN=false`; en ese modo la app no revela el código en pantalla.
+
+El microservicio de tickets usa H2 persistente en `backend/data/`; autenticación guarda usuarios, roles, sesiones y códigos de recuperación hasheados en `auth-service/data/`. Los códigos vencen en 15 minutos. El catálogo externo se consume desde `https://dummyjson.com/products/category/smartphones?limit=5`.
 
 ## Requisitos y ejecución local
 
@@ -77,7 +87,7 @@ En un segundo terminal, abre el proyecto en Android Studio y ejecuta la app en u
 .\gradlew.bat ':app:installDebug' '-PapiBaseUrl=http://192.168.1.20:8080/'
 ```
 
-Credenciales de desarrollo por defecto: `admin@mcmovilcare.local` / `AdminLocal2026!`. Cámbialas mediante variables de entorno; no uses HTTP ni estas credenciales en producción. La edición de cliente comprueba ID y correo como verificación del propietario, no sustituye un mecanismo de identidad/OTP de producción.
+Credenciales de desarrollo por defecto: `admin@mcmovilcare.local` / `AdminLocal2026!`. Cámbialas mediante variables de entorno; no uses HTTP ni estas credenciales en producción. Para recuperación local sin SMTP se muestra un código de demostración en la app (`RECOVERY_EXPOSE_TOKEN=true` por defecto); en producción configura SMTP y `RECOVERY_EXPOSE_TOKEN=false`. La evidencia de foto se conserva localmente con la solicitud; no se envía al servidor.
 
 ## Pruebas
 
@@ -114,7 +124,9 @@ Android Gradle Plugin detiene el empaquetado release si falta la configuración 
 
 ## Entrega colaborativa
 
-El código fuente y los commits técnicos se publican en [GitHub](https://github.com/KrosTrag/AppMCMovilCare_GrupoRomero). Este trabajo fue realizado individualmente por Anthony Alexander Romero Bracamonte; no se atribuyen aportes a otros integrantes. Incluye en la entrega la captura o el enlace del tablero Trello utilizado; `docs/PLANIFICACION_TRELLO.md` es una guía y no sustituye esa evidencia.
+El código fuente y los commits técnicos se publican en [GitHub](https://github.com/KrosTrag/AppMCMovilCare_GrupoRomero). Este trabajo fue realizado individualmente por Anthony Alexander Romero Bracamonte; no se atribuyen aportes a otras personas. La pauta menciona trabajo en parejas: el desarrollo individual no equivale a ese requisito y debe ser autorizado/confirmado por el docente; no se inventa una pareja. En Trello, las tareas reales se asignan al único integrante. `docs/PLANIFICACION_TRELLO.md` es una guía y no sustituye el tablero ni su evidencia.
+
+Consulta [la declaración de trabajo individual](docs/TRABAJO_INDIVIDUAL.md) para el alcance y las responsabilidades asumidas.
 
 ## Documentación técnica
 

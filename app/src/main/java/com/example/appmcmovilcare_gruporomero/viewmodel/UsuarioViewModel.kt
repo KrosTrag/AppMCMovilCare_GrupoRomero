@@ -7,9 +7,11 @@ import com.example.appmcmovilcare_gruporomero.data.local.AppDatabase
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenDao
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenTrabajoEntity
 import com.example.appmcmovilcare_gruporomero.data.remote.CreateTicketRequest
+import com.example.appmcmovilcare_gruporomero.data.remote.StaffAccountRequest
 import com.example.appmcmovilcare_gruporomero.data.remote.TicketDataSource
 import com.example.appmcmovilcare_gruporomero.data.remote.TicketRepository
 import com.example.appmcmovilcare_gruporomero.model.AdminUiState
+import com.example.appmcmovilcare_gruporomero.model.AccountUiState
 import com.example.appmcmovilcare_gruporomero.model.CatalogoUiState
 import com.example.appmcmovilcare_gruporomero.model.EdicionUiState
 import com.example.appmcmovilcare_gruporomero.model.ProductoUi
@@ -49,6 +51,9 @@ class UsuarioViewModel @JvmOverloads constructor(
 
     private val _adminUiState = MutableStateFlow(AdminUiState())
     val adminUiState: StateFlow<AdminUiState> = _adminUiState.asStateFlow()
+
+    private val _accountUiState = MutableStateFlow(AccountUiState())
+    val accountUiState: StateFlow<AccountUiState> = _accountUiState.asStateFlow()
 
     private val _catalogoUiState = MutableStateFlow(CatalogoUiState())
     val catalogoUiState: StateFlow<CatalogoUiState> = _catalogoUiState.asStateFlow()
@@ -118,14 +123,20 @@ class UsuarioViewModel @JvmOverloads constructor(
 
     fun guardarOrden(onExito: () -> Unit) {
         val state = _uiState.value
+        val session = _adminUiState.value
         if (!state.esFormularioValido || state.diagnostico.isBlank()) {
             _uiState.update { it.copy(errorRegistro = "Completa los datos y describe el problema del equipo") }
+            return
+        }
+        if (session.token == null || session.role != "CLIENTE") {
+            _uiState.update { it.copy(errorRegistro = "Inicia sesión con una cuenta de cliente para registrar la solicitud") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(cargandoRegistro = true, errorRegistro = null) }
             try {
                 val remote = repository.crear(
+                    session.token,
                     CreateTicketRequest(
                         clienteNombre = state.clienteNombre.trim(),
                         correoCliente = state.correoCliente.trim(),
@@ -155,14 +166,19 @@ class UsuarioViewModel @JvmOverloads constructor(
 
     fun buscarSolicitudCliente() {
         val state = _edicionUiState.value
-        if (state.id.isBlank() || state.correo.isBlank()) {
-            _edicionUiState.update { it.copy(error = "Ingresa el número de solicitud y el correo registrado") }
+        val session = _adminUiState.value
+        if (state.id.isBlank()) {
+            _edicionUiState.update { it.copy(error = "Ingresa el número de solicitud") }
+            return
+        }
+        if (session.token == null || session.role != "CLIENTE") {
+            _edicionUiState.update { it.copy(error = "Inicia sesión con tu cuenta de cliente para consultar la solicitud") }
             return
         }
         viewModelScope.launch {
             _edicionUiState.update { it.copy(cargando = true, error = null, mensaje = null) }
             try {
-                val ticket = repository.buscarParaCliente(state.id, state.correo).toEntity()
+                val ticket = repository.buscarParaCliente(session.token, state.id).toEntity()
                 ordenDao.insertarOrden(ticket)
                 _edicionUiState.update {
                     it.copy(cargando = false, problema = ticket.diagnostico, solicitudEncontrada = true)
@@ -179,14 +195,20 @@ class UsuarioViewModel @JvmOverloads constructor(
 
     fun guardarEdicionCliente() {
         val state = _edicionUiState.value
+        val session = _adminUiState.value
+        val token = session.token
         if (!state.solicitudEncontrada || state.problema.isBlank()) {
             _edicionUiState.update { it.copy(error = "El problema no puede quedar vacío") }
+            return
+        }
+        if (token == null || session.role != "CLIENTE") {
+            _edicionUiState.update { it.copy(error = "Inicia sesión para modificar la solicitud") }
             return
         }
         viewModelScope.launch {
             _edicionUiState.update { it.copy(cargando = true, error = null, mensaje = null) }
             try {
-                val ticket = repository.editarProblema(state.id, state.correo, state.problema.trim()).toEntity()
+                val ticket = repository.editarProblema(token, state.id, state.problema.trim()).toEntity()
                 ordenDao.insertarOrden(ticket)
                 _edicionUiState.update { it.copy(cargando = false, problema = ticket.diagnostico, mensaje = "Problema actualizado") }
             } catch (error: Exception) {
@@ -200,10 +222,92 @@ class UsuarioViewModel @JvmOverloads constructor(
             _adminUiState.update { it.copy(cargando = true, error = null) }
             try {
                 val response = repository.iniciarSesion(email.trim(), password)
-                _adminUiState.update { it.copy(cargando = false, token = response.token, error = null) }
+                _adminUiState.update {
+                    it.copy(
+                        cargando = false,
+                        token = response.token,
+                        email = response.email,
+                        fullName = response.fullName,
+                        role = response.role,
+                        solicitudes = emptyList(),
+                        error = null
+                    )
+                }
+                if (response.role == "CLIENTE") {
+                    onNombreChanged(response.fullName)
+                    onCorreoChanged(response.email)
+                }
                 onExito()
             } catch (error: Exception) {
                 _adminUiState.update { it.copy(cargando = false, error = mensajeError(error)) }
+            }
+        }
+    }
+
+    fun registrarCuenta(fullName: String, email: String, password: String, onExito: () -> Unit) {
+        viewModelScope.launch {
+            _accountUiState.value = AccountUiState(cargando = true)
+            try {
+                repository.registrarCuenta(fullName.trim(), email.trim(), password)
+                _accountUiState.value = AccountUiState(mensaje = "Cuenta creada. Ya puedes iniciar sesión.")
+                onExito()
+            } catch (error: Exception) {
+                _accountUiState.value = AccountUiState(error = mensajeError(error))
+            }
+        }
+    }
+
+    fun solicitarRecuperacion(email: String) {
+        viewModelScope.launch {
+            _accountUiState.value = AccountUiState(cargando = true)
+            try {
+                val response = repository.solicitarRecuperacion(email.trim())
+                _accountUiState.value = AccountUiState(
+                    mensaje = response.message,
+                    recoveryCode = response.recoveryCode
+                )
+            } catch (error: Exception) {
+                _accountUiState.value = AccountUiState(error = mensajeError(error))
+            }
+        }
+    }
+
+    fun confirmarRecuperacion(email: String, recoveryCode: String, newPassword: String, onExito: () -> Unit) {
+        viewModelScope.launch {
+            _accountUiState.update { it.copy(cargando = true, error = null) }
+            try {
+                repository.confirmarRecuperacion(email.trim(), recoveryCode.trim(), newPassword)
+                _accountUiState.value = AccountUiState(mensaje = "Contraseña actualizada. Inicia sesión con la nueva clave.")
+                onExito()
+            } catch (error: Exception) {
+                _accountUiState.update { it.copy(cargando = false, error = mensajeError(error)) }
+            }
+        }
+    }
+
+    fun actualizarPerfil(fullName: String) {
+        val token = _adminUiState.value.token ?: return
+        viewModelScope.launch {
+            _accountUiState.value = AccountUiState(cargando = true)
+            try {
+                val profile = repository.actualizarPerfil(token, fullName.trim())
+                _adminUiState.update { it.copy(fullName = profile.fullName, email = profile.email, role = profile.role) }
+                _accountUiState.value = AccountUiState(mensaje = "Perfil actualizado")
+            } catch (error: Exception) {
+                _accountUiState.value = AccountUiState(error = mensajeError(error))
+            }
+        }
+    }
+
+    fun crearCuentaPersonal(fullName: String, email: String, password: String, role: String) {
+        val token = _adminUiState.value.token ?: return
+        viewModelScope.launch {
+            _accountUiState.value = AccountUiState(cargando = true)
+            try {
+                repository.crearCuentaPersonal(token, StaffAccountRequest(fullName.trim(), email.trim(), password, role))
+                _accountUiState.value = AccountUiState(mensaje = "Cuenta de personal creada")
+            } catch (error: Exception) {
+                _accountUiState.value = AccountUiState(error = mensajeError(error))
             }
         }
     }
@@ -255,6 +359,7 @@ class UsuarioViewModel @JvmOverloads constructor(
                 runCatching { repository.cerrarSesion(token) }
             }
             _adminUiState.value = AdminUiState()
+            _accountUiState.value = AccountUiState()
             onCerrada()
         }
     }
@@ -262,7 +367,7 @@ class UsuarioViewModel @JvmOverloads constructor(
     private fun mensajeError(error: Exception): String = when (error) {
         is HttpException -> when (error.code()) {
             401 -> "Acceso no autorizado. Revisa las credenciales o inicia sesión nuevamente."
-            403 -> "Los datos no corresponden a esta solicitud."
+            403 -> "No tienes permiso o la solicitud no pertenece a esta cuenta."
             404 -> "No se encontró la solicitud indicada."
             else -> "El servidor respondió con error (${error.code()})."
         }

@@ -15,6 +15,9 @@ public class AdminUser {
     @Column(nullable = false)
     private String passwordHash;
 
+    @Column
+    private String fullName;
+
     protected AdminUser() { }
 
     public AdminUser(String email, String passwordHash) {
@@ -28,5 +31,17 @@ public class AdminUser {
 
     public String passwordHash() {
         return passwordHash;
+    }
+
+    public String fullName() {
+        return fullName == null || fullName.isBlank() ? "Administrador" : fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 }

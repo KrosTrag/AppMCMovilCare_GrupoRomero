@@ -37,9 +37,13 @@ fun HomeScreenCompacta(
     viewModel: UsuarioViewModel,
     onNavegarARegistro: () -> Unit,
     onNavegarAListaSolicitudes: () -> Unit,
-    onNavegarAEditarSolicitud: () -> Unit
+    onNavegarAEditarSolicitud: () -> Unit,
+    onNavegarAAcceso: () -> Unit,
+    onNavegarAPerfil: () -> Unit
 ) {
     val catalogo by viewModel.catalogoUiState.collectAsState()
+    val session by viewModel.adminUiState.collectAsState()
+    val puedeGestionarSolicitudes = session.token == null || session.role == "CLIENTE"
     LaunchedEffect(Unit) { viewModel.cargarCatalogo() }
 
     Scaffold(
@@ -58,7 +62,12 @@ fun HomeScreenCompacta(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                ),
+                actions = {
+                    TextButton(onClick = if (session.token == null) onNavegarAAcceso else onNavegarAPerfil) {
+                        Text(if (session.token == null) "Ingresar" else "Mi cuenta")
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -111,6 +120,7 @@ fun HomeScreenCompacta(
 
             Button(
                 onClick = onNavegarARegistro,
+                enabled = puedeGestionarSolicitudes,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 shape = RoundedCornerShape(18.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
@@ -118,13 +128,19 @@ fun HomeScreenCompacta(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Text("Ingresar nueva solicitud", style = MaterialTheme.typography.titleMedium)
-                    Text("Describe el equipo y el problema", style = MaterialTheme.typography.bodySmall)
+                    Text(if (session.token == null) "Ingresar nueva solicitud" else "Nueva solicitud", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (session.token == null) "Inicia sesión o crea una cuenta de cliente"
+                        else if (puedeGestionarSolicitudes) "Describe el equipo y el problema"
+                        else "Disponible solo para cuentas de cliente",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
             OutlinedButton(
                 onClick = onNavegarAEditarSolicitud,
+                enabled = puedeGestionarSolicitudes,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 shape = RoundedCornerShape(18.dp),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
@@ -133,7 +149,11 @@ fun HomeScreenCompacta(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                     Text("Consultar o editar mi problema", style = MaterialTheme.typography.titleMedium)
-                    Text("Necesitarás el código y correo de registro", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (session.token == null) "Inicia sesión con la cuenta propietaria"
+                        else "Solo verás solicitudes de tu cuenta",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
@@ -144,7 +164,7 @@ fun HomeScreenCompacta(
             ) {
                 Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Acceso exclusivo para administración")
+                Text(if (session.token != null && session.role != "CLIENTE") "Ver solicitudes del personal" else "Acceso de administración y personal")
             }
 
             HorizontalDivider()
