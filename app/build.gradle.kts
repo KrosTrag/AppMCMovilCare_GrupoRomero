@@ -95,6 +95,7 @@ val appLogicClasses = fileTree(
 ) {
     include(
         "com/example/appmcmovilcare_gruporomero/model/TicketFormValidator*.class",
+        "com/example/appmcmovilcare_gruporomero/model/AccountFormValidator*.class",
         "com/example/appmcmovilcare_gruporomero/data/remote/TicketRepository*.class",
         "com/example/appmcmovilcare_gruporomero/data/remote/TicketDto*.class",
         "com/example/appmcmovilcare_gruporomero/viewmodel/UsuarioViewModel*.class"

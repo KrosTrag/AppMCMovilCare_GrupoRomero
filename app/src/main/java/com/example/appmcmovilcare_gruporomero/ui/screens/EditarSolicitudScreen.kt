@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.appmcmovilcare_gruporomero.ui.components.FieldValidationIcon
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,6 +42,16 @@ fun EditarSolicitudScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit) {
                 value = state.id,
                 onValueChange = viewModel::onEditIdChanged,
                 label = { Text("Número de solicitud (OT-…)") },
+                supportingText = {
+                    Text(state.errorId ?: "Ingresa el identificador de tu solicitud")
+                },
+                isError = state.errorId != null,
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorId,
+                        isValid = state.id.isNotBlank() && state.errorId == null
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -58,6 +69,16 @@ fun EditarSolicitudScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit) {
                     value = state.problema,
                     onValueChange = viewModel::onEditProblemChanged,
                     label = { Text("Descripción del problema") },
+                    supportingText = {
+                        Text(state.errorProblema ?: "Describe el problema del equipo")
+                    },
+                    isError = state.errorProblema != null,
+                    trailingIcon = {
+                        FieldValidationIcon(
+                            error = state.errorProblema,
+                            isValid = state.problema.isNotBlank() && state.errorProblema == null
+                        )
+                    },
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )

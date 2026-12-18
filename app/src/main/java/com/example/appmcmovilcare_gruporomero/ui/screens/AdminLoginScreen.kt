@@ -1,8 +1,8 @@
 package com.example.appmcmovilcare_gruporomero.ui.screens
 
-import android.util.Patterns
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.appmcmovilcare_gruporomero.model.AccountFormValidator
+import com.example.appmcmovilcare_gruporomero.ui.components.FieldValidationIcon
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,13 +62,29 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
     var recoveryCode by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(AccessMode.LOGIN) }
     var passwordVisible by remember { mutableStateOf(false) }
-    val emailValido = email.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val passwordValida = password.length >= 8
-    val puedeContinuar = emailValido && !state.cargando && !accountState.cargando && when (mode) {
-        AccessMode.LOGIN -> password.isNotBlank()
-        AccessMode.REGISTER -> fullName.isNotBlank() && passwordValida
+    var mostrarErrores by remember { mutableStateOf(false) }
+    val errorNombre = AccountFormValidator.validarNombre(fullName)
+    val errorCorreo = AccountFormValidator.validarCorreo(email)
+    val errorContrasena = when (mode) {
+        AccessMode.LOGIN -> if (password.isBlank()) "La contraseña es obligatoria" else null
+        AccessMode.REGISTER, AccessMode.CONFIRM_RECOVERY ->
+            AccountFormValidator.validarContrasena(password)
+        AccessMode.RECOVER -> null
+    }
+    val errorCodigo = if (mode == AccessMode.CONFIRM_RECOVERY) {
+        AccountFormValidator.validarCodigoRecuperacion(recoveryCode)
+    } else {
+        null
+    }
+    val mostrarErrorNombre = (fullName.isNotBlank() || mostrarErrores) && errorNombre != null
+    val mostrarErrorCorreo = (email.isNotBlank() || mostrarErrores) && errorCorreo != null
+    val mostrarErrorContrasena = (password.isNotBlank() || mostrarErrores) && errorContrasena != null
+    val mostrarErrorCodigo = (recoveryCode.isNotBlank() || mostrarErrores) && errorCodigo != null
+    val puedeContinuar = errorCorreo == null && !state.cargando && !accountState.cargando && when (mode) {
+        AccessMode.LOGIN -> errorContrasena == null
+        AccessMode.REGISTER -> errorNombre == null && errorContrasena == null
         AccessMode.RECOVER -> true
-        AccessMode.CONFIRM_RECOVERY -> recoveryCode.isNotBlank() && passwordValida
+        AccessMode.CONFIRM_RECOVERY -> errorCodigo == null && errorContrasena == null
     }
     val iniciarSesion = {
         if (puedeContinuar) {
@@ -74,6 +93,7 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                 AccessMode.REGISTER -> viewModel.registrarCuenta(fullName, email, password) {
                     mode = AccessMode.LOGIN
                     password = ""
+                    mostrarErrores = false
                 }
                 AccessMode.RECOVER -> viewModel.solicitarRecuperacion(email)
                 AccessMode.CONFIRM_RECOVERY -> viewModel.confirmarRecuperacion(
@@ -82,14 +102,19 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                     mode = AccessMode.LOGIN
                     password = ""
                     recoveryCode = ""
+                    mostrarErrores = false
                 }
             }
         }
+    }
+    val enviarFormulario = {
+        if (puedeContinuar) iniciarSesion() else mostrarErrores = true
     }
 
     LaunchedEffect(accountState.mensaje) {
         if (mode == AccessMode.RECOVER && accountState.mensaje != null) {
             mode = AccessMode.CONFIRM_RECOVERY
+            mostrarErrores = false
         }
     }
 
@@ -164,6 +189,16 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                             value = fullName,
                             onValueChange = { fullName = it },
                             label = { Text("Nombre completo") },
+                            supportingText = {
+                                Text(if (mostrarErrorNombre) errorNombre.orEmpty() else "Campo obligatorio")
+                            },
+                            isError = mostrarErrorNombre,
+                            trailingIcon = {
+                                FieldValidationIcon(
+                                    error = if (mostrarErrorNombre) errorNombre else null,
+                                    isValid = fullName.isNotBlank() && errorNombre == null
+                                )
+                            },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -173,9 +208,15 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                         onValueChange = { email = it },
                         label = { Text("Correo electrónico") },
                         supportingText = {
-                            if (email.isNotBlank() && !emailValido) Text("Ingresa un correo válido")
+                            Text(if (mostrarErrorCorreo) errorCorreo.orEmpty() else "Usa el formato nombre@dominio.cl")
                         },
-                        isError = email.isNotBlank() && !emailValido,
+                        isError = mostrarErrorCorreo,
+                        trailingIcon = {
+                            FieldValidationIcon(
+                                error = if (mostrarErrorCorreo) errorCorreo else null,
+                                isValid = email.isNotBlank() && errorCorreo == null
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email,
                             imeAction = ImeAction.Next
@@ -188,6 +229,16 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                             value = recoveryCode,
                             onValueChange = { recoveryCode = it },
                             label = { Text("Código recibido") },
+                            supportingText = {
+                                Text(if (mostrarErrorCodigo) errorCodigo.orEmpty() else "Código de un solo uso")
+                            },
+                            isError = mostrarErrorCodigo,
+                            trailingIcon = {
+                                FieldValidationIcon(
+                                    error = if (mostrarErrorCodigo) errorCodigo else null,
+                                    isValid = recoveryCode.isNotBlank() && errorCodigo == null
+                                )
+                            },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -205,18 +256,32 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                                 PasswordVisualTransformation()
                             },
                             trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña"
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    FieldValidationIcon(
+                                        error = if (mostrarErrorContrasena) errorContrasena else null,
+                                        isValid = password.isNotBlank() && errorContrasena == null
                                     )
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = if (passwordVisible) "Ocultar contraseña" else "Mostrar contraseña"
+                                        )
+                                    }
                                 }
                             },
+                            supportingText = {
+                                Text(if (mostrarErrorContrasena) errorContrasena.orEmpty() else if (mode == AccessMode.LOGIN) {
+                                    "Campo obligatorio"
+                                } else {
+                                    "Mínimo 8 caracteres"
+                                })
+                            },
+                            isError = mostrarErrorContrasena,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Password,
                                 imeAction = ImeAction.Done
                             ),
-                            keyboardActions = KeyboardActions(onDone = { iniciarSesion() }),
+                            keyboardActions = KeyboardActions(onDone = { enviarFormulario() }),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -239,8 +304,8 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                     }
                     Spacer(Modifier.height(2.dp))
                     Button(
-                        onClick = iniciarSesion,
-                        enabled = puedeContinuar,
+                        onClick = enviarFormulario,
+                        enabled = !state.cargando && !accountState.cargando,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -263,11 +328,11 @@ fun AdminLoginScreen(viewModel: UsuarioViewModel, onVolver: () -> Unit, onLoginE
                     }
                     when (mode) {
                         AccessMode.LOGIN -> {
-                            TextButton(onClick = { mode = AccessMode.REGISTER }) { Text("Crear cuenta de cliente") }
-                            TextButton(onClick = { mode = AccessMode.RECOVER }) { Text("Olvidé mi contraseña") }
+                            TextButton(onClick = { mode = AccessMode.REGISTER; mostrarErrores = false }) { Text("Crear cuenta de cliente") }
+                            TextButton(onClick = { mode = AccessMode.RECOVER; mostrarErrores = false }) { Text("Olvidé mi contraseña") }
                         }
                         AccessMode.REGISTER, AccessMode.RECOVER, AccessMode.CONFIRM_RECOVERY ->
-                            TextButton(onClick = { mode = AccessMode.LOGIN }) { Text("Volver al inicio de sesión") }
+                            TextButton(onClick = { mode = AccessMode.LOGIN; mostrarErrores = false }) { Text("Volver al inicio de sesión") }
                     }
                 }
             }

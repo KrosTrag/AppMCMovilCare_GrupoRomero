@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.appmcmovilcare_gruporomero.model.AccountFormValidator
+import com.example.appmcmovilcare_gruporomero.ui.components.FieldValidationIcon
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,6 +38,7 @@ fun AccountProfileScreen(
     val accountState by viewModel.accountUiState.collectAsState()
     key(session.email) {
         var fullName by remember { mutableStateOf(session.fullName.orEmpty()) }
+        val errorNombre = AccountFormValidator.validarNombre(fullName)
 
         Scaffold(
             topBar = {
@@ -60,6 +63,16 @@ fun AccountProfileScreen(
                     value = fullName,
                     onValueChange = { fullName = it },
                     label = { Text("Nombre completo") },
+                    supportingText = {
+                        Text(errorNombre ?: "Ingresa tu nombre completo")
+                    },
+                    isError = errorNombre != null,
+                    trailingIcon = {
+                        FieldValidationIcon(
+                            error = errorNombre,
+                            isValid = fullName.isNotBlank() && errorNombre == null
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -67,7 +80,7 @@ fun AccountProfileScreen(
                 accountState.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 Button(
                     onClick = { viewModel.actualizarPerfil(fullName) },
-                    enabled = fullName.isNotBlank() && !accountState.cargando,
+                    enabled = errorNombre == null && !accountState.cargando,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (accountState.cargando) CircularProgressIndicator()

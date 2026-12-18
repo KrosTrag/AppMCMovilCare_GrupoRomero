@@ -61,11 +61,14 @@ class UsuarioViewModelTest {
         viewModel.onCorreoChanged(" ana@example.com ")
         viewModel.onModeloChanged(" Laptop ")
         viewModel.onSerieChanged(" SN-12 ")
-        assertTrue(viewModel.uiState.value.esFormularioValido)
+        assertFalse(viewModel.uiState.value.esFormularioValido)
+        assertEquals("Describe el problema del equipo", viewModel.uiState.value.errorDiagnostico)
         viewModel.guardarOrden { exitoso = true }
         assertEquals("Completa los datos y describe el problema del equipo", viewModel.uiState.value.errorRegistro)
 
         viewModel.onDiagnosticoChanged(" No enciende ")
+        assertTrue(viewModel.uiState.value.esFormularioValido)
+        assertNull(viewModel.uiState.value.errorDiagnostico)
         viewModel.onImagenCapturada("content://evidencia/12")
         viewModel.iniciarSesionAdministrador("ana@example.com", "secreto") { }
         viewModel.guardarOrden { exitoso = true }
@@ -110,7 +113,7 @@ class UsuarioViewModelTest {
         val viewModel = crearViewModel(dao, repository)
 
         viewModel.buscarSolicitudCliente()
-        assertEquals("Ingresa el número de solicitud", viewModel.edicionUiState.value.error)
+        assertEquals("Ingresa el número de solicitud", viewModel.edicionUiState.value.errorId)
 
         viewModel.onEditIdChanged(" OT-12 ")
         viewModel.buscarSolicitudCliente()
@@ -124,7 +127,7 @@ class UsuarioViewModelTest {
 
         viewModel.onEditProblemChanged(" ")
         viewModel.guardarEdicionCliente()
-        assertEquals("El problema no puede quedar vacío", viewModel.edicionUiState.value.error)
+        assertEquals("El problema no puede quedar vacío", viewModel.edicionUiState.value.errorProblema)
 
         viewModel.onEditProblemChanged(" Se apaga al iniciar ")
         viewModel.guardarEdicionCliente()

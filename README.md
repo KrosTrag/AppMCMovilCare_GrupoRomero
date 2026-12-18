@@ -98,17 +98,17 @@ Credenciales de desarrollo por defecto: `admin@mcmovilcare.local` / `AdminLocal2
 .\gradlew.bat ':auth-service:check'
 ```
 
-`:app:check` incluye pruebas unitarias y exige 80% de cobertura de líneas en `UsuarioViewModel`, el validador, el repositorio y el mapeo del ticket; el informe está en `app/build/reports/jacoco/jacocoDebugUnitTestReport/html/index.html`. `:backend:check` ejecuta las pruebas del servicio de tickets y falla si la cobertura de líneas de `TicketService` o su cliente de autenticación queda bajo 80%. `:auth-service:check` verifica el servicio de identidad y exige 80% de cobertura en `AdminAuthService`. Informes backend: `backend/build/reports/jacoco/test/html/index.html` y `auth-service/build/reports/jacoco/test/html/index.html`.
+`:app:check` incluye pruebas unitarias y exige 80% de cobertura de líneas en `UsuarioViewModel`, los validadores, el repositorio y el mapeo del ticket; el informe está en `app/build/reports/jacoco/jacocoDebugUnitTestReport/html/index.html`. `:backend:check` ejecuta las pruebas del servicio de tickets y falla si la cobertura de líneas de `TicketService` o su cliente de autenticación queda bajo 80%. `:auth-service:check` verifica el servicio de identidad y exige 80% de cobertura en `AdminAuthService`. Informes backend: `backend/build/reports/jacoco/test/html/index.html` y `auth-service/build/reports/jacoco/test/html/index.html`.
 
 ## APK release firmado
 
-La llave de firma es privada: se mantiene local y está excluida de Git. No subas el `.jks`, las contraseñas ni `local.properties` al repositorio público. En este computador el almacén creado es `app/signing/mcmovilcare-entrega.jks` con alias `mcmovilcare-entrega`; conserva el archivo y sus contraseñas para firmar futuras actualizaciones. En otro computador, transfiere ese `.jks` por un canal privado, o crea una llave nueva con nombre distinto (nunca sobrescribas una llave que no puedas recuperar). Exporta los datos al entorno antes de compilar:
+La llave de firma es privada: se mantiene local y está excluida de Git. No subas el `.jks`, las contraseñas ni `local.properties` al repositorio público. El almacén usado para la versión firmada más reciente es `app/signing/mcmovilcare-entrega-nueva.jks`, con alias `mcmovilcare-entrega-nueva`; conserva ese archivo y sus contraseñas para firmar futuras actualizaciones. En otro computador, transfiere ese `.jks` por un canal privado, o crea una llave nueva con nombre distinto (nunca sobrescribas una llave que no puedas recuperar). Exporta los datos al entorno antes de compilar:
 
 ```powershell
-$keystore = 'app\signing\mcmovilcare-entrega.jks'
+$keystore = 'app\signing\mcmovilcare-entrega-nueva.jks'
 if (-not (Test-Path $keystore)) { throw 'No se encontró el almacén privado. Cópialo de forma segura o crea uno nuevo con otro nombre.' }
 $env:RELEASE_KEYSTORE = (Resolve-Path $keystore).Path
-$env:RELEASE_KEY_ALIAS = 'mcmovilcare-entrega'
+$env:RELEASE_KEY_ALIAS = 'mcmovilcare-entrega-nueva'
 $storeSecure = Read-Host 'Contraseña del almacén' -AsSecureString
 $storeCredential = New-Object System.Net.NetworkCredential('', $storeSecure)
 $env:RELEASE_STORE_PASSWORD = $storeCredential.Password
@@ -116,6 +116,11 @@ $keySecure = Read-Host 'Contraseña de la llave' -AsSecureString
 $keyCredential = New-Object System.Net.NetworkCredential('', $keySecure)
 $env:RELEASE_KEY_PASSWORD = $keyCredential.Password
 .\gradlew.bat ':app:assembleRelease'
+$releaseExitCode = $LASTEXITCODE
+'RELEASE_KEYSTORE','RELEASE_KEY_ALIAS','RELEASE_STORE_PASSWORD','RELEASE_KEY_PASSWORD' |
+    ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
+Remove-Variable storeSecure, storeCredential, keySecure, keyCredential -ErrorAction SilentlyContinue
+if ($releaseExitCode -ne 0) { throw 'Falló la compilación del APK release.' }
 ```
 
 El artefacto se genera en `app/build/outputs/apk/release/app-release.apk`. Conserva de forma segura una copia de respaldo de la llave: no es posible volver a firmar actualizaciones con una llave perdida. La configuración Gradle lee las variables anteriores y no contiene secretos. Para cambiar el endpoint del backend al crear el release, agrega `-PapiBaseUrl=https://<servidor>/`.
@@ -128,6 +133,8 @@ El código fuente y los commits técnicos se publican en [GitHub](https://github
 
 Consulta [la declaración de trabajo individual](docs/TRABAJO_INDIVIDUAL.md) para el alcance y las responsabilidades asumidas.
 
-## Documentación técnica
+## Documentación
 
-Consulta [docs/TECNICA.md](docs/TECNICA.md) para detalles del diseño, API, decisiones de seguridad y proceso de publicación. El [índice de evidencias](docs/EVIDENCIAS.md) reúne los resultados de pruebas, cobertura y capturas disponibles.
+- [Documentación técnica](docs/TECNICA.md): diseño, API, decisiones de seguridad y proceso de publicación.
+- [Evidencias](docs/EVIDENCIAS.md): resultados de pruebas, cobertura y capturas disponibles.
+- [Guía de estudio y defensa](docs/GUIA_ESTUDIO_DEFENSA.md): material para preparar la presentación.

@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.appmcmovilcare_gruporomero.ui.components.FieldValidationIcon
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 import java.io.File
 import java.io.IOException
@@ -165,7 +166,13 @@ fun RegistroScreen(
                 onValueChange = viewModel::onNombreChanged,
                 label = { Text("Nombre del Cliente") },
                 isError = state.errorNombre != null,
-                supportingText = { state.errorNombre?.let { Text(it) } },
+                supportingText = { Text(state.errorNombre ?: "Ingresa el nombre completo") },
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorNombre,
+                        isValid = state.clienteNombre.isNotBlank() && state.errorNombre == null
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -174,7 +181,13 @@ fun RegistroScreen(
                 onValueChange = viewModel::onCorreoChanged,
                 label = { Text("Correo Electrónico") },
                 isError = state.errorCorreo != null,
-                supportingText = { state.errorCorreo?.let { Text(it) } },
+                supportingText = { Text(state.errorCorreo ?: "Usa el formato nombre@dominio.cl") },
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorCorreo,
+                        isValid = state.correoCliente.isNotBlank() && state.errorCorreo == null
+                    )
+                },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next
@@ -188,7 +201,13 @@ fun RegistroScreen(
                 onValueChange = viewModel::onModeloChanged,
                 label = { Text("Modelo del Equipo (ej. Mac Book Pro)") },
                 isError = state.errorModelo != null,
-                supportingText = { state.errorModelo?.let { Text(it) } },
+                supportingText = { Text(state.errorModelo ?: "Ingresa el modelo del equipo") },
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorModelo,
+                        isValid = state.equipoModelo.isNotBlank() && state.errorModelo == null
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -197,7 +216,13 @@ fun RegistroScreen(
                 onValueChange = viewModel::onSerieChanged,
                 label = { Text("Número de Serie") },
                 isError = state.errorSerie != null,
-                supportingText = { state.errorSerie?.let { Text(it) } },
+                supportingText = { Text(state.errorSerie ?: "Ingresa el número de serie") },
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorSerie,
+                        isValid = state.numeroSerie.isNotBlank() && state.errorSerie == null
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -215,6 +240,16 @@ fun RegistroScreen(
                     Text(
                         "Ej: No enciende, pantalla negra, se calienta mucho, " +
                         "no reconoce disco duro, hace ruidos extraños..."
+                    )
+                },
+                isError = state.errorDiagnostico != null,
+                supportingText = {
+                    Text(state.errorDiagnostico ?: "Describe el problema del equipo")
+                },
+                trailingIcon = {
+                    FieldValidationIcon(
+                        error = state.errorDiagnostico,
+                        isValid = state.diagnostico.isNotBlank() && state.errorDiagnostico == null
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -244,7 +279,7 @@ fun RegistroScreen(
                 val nuevosSintomas = sintomasSeleccionados.joinToString(", ")
                 if (diagnosticoActual.isNotEmpty() && diagnosticoActual != nuevosSintomas) {
                     Unit
-                } else {
+                } else if (diagnosticoActual != nuevosSintomas && nuevosSintomas.isNotEmpty()) {
                     viewModel.onDiagnosticoChanged(nuevosSintomas)
                 }
             }

@@ -4,11 +4,11 @@ Proyecto individual de Anthony Alexander Romero Bracamonte. Esta página organiz
 
 ## Pruebas automatizadas
 
-El 16 de diciembre de 2026 se ejecutó `gradlew.bat check --rerun-tasks`; terminó con `BUILD SUCCESSFUL` y ejecutó 42 pruebas: Android 18, autenticación 8 y tickets 16, sin fallos ni omisiones. Los reportes actuales están bajo `build/reports/`; las capturas PNG archivadas en `docs/evidencias/` corresponden a una ejecución anterior.
+El 17 de diciembre de 2026 se ejecutó `gradlew.bat --rerun-tasks check`; terminó con `BUILD SUCCESSFUL` y ejecutó 47 pruebas: Android 23, autenticación 8 y tickets 16, sin fallos. También pasaron Lint y las verificaciones JaCoCo configuradas. Las capturas PNG archivadas en `docs/evidencias/` corresponden a ejecuciones anteriores.
 
 | Módulo | Pruebas | Fallos | Reporte HTML |
 |---|---:|---:|---|
-| Android | 18 | 0 | [Reporte actual](../app/build/reports/tests/testDebugUnitTest/index.html) · [copia archivada](reportes/android/pruebas/index.html) |
+| Android | 23 | 0 | [Reporte actual](../app/build/reports/tests/testDebugUnitTest/index.html) · [copia archivada](reportes/android/pruebas/index.html) |
 | Autenticación | 8 | 0 | [Reporte actual](../auth-service/build/reports/tests/test/index.html) · [copia archivada](reportes/autenticacion/pruebas/index.html) |
 | Tickets | 16 | 0 | [Reporte actual](../backend/build/reports/tests/test/index.html) · [copia archivada](reportes/tickets/pruebas/index.html) |
 
@@ -18,7 +18,7 @@ Capturas listas para adjuntar al PDF:
 - Autenticación: ![Captura archivada de autenticación; los resultados actuales se consultan en el reporte enlazado](evidencias/pruebas-autenticacion.png)
 - Tickets: ![Captura archivada de tickets; los resultados actuales se consultan en el reporte enlazado](evidencias/pruebas-tickets.png)
 
-Los informes de trabajo generados el 16 de diciembre están en `app/build/reports/`, `auth-service/build/reports/` y `backend/build/reports/`. Las imágenes PNG y copias HTML archivadas bajo `docs/` no reflejan el nuevo número de pruebas; toma capturas nuevas de los informes enlazados si necesitas evidencia visual de esta ejecución.
+Los informes de trabajo generados el 17 de diciembre están en `app/build/reports/`, `auth-service/build/reports/` y `backend/build/reports/`. Las imágenes PNG y copias HTML archivadas bajo `docs/` no reflejan el nuevo número de pruebas; toma capturas nuevas de los informes enlazados si necesitas evidencia visual de esta ejecución.
 
 ## Cobertura JaCoCo
 
@@ -28,7 +28,7 @@ Los tres informes HTML se generaron y las verificaciones de cobertura finalizaro
 - Autenticación: [Reporte actual](../auth-service/build/reports/jacoco/test/html/index.html) · [copia archivada](reportes/autenticacion/cobertura/index.html)
 - Tickets: [Reporte actual](../backend/build/reports/jacoco/test/html/index.html) · [copia archivada](reportes/tickets/cobertura/index.html)
 
-Las copias archivadas del 26 de noviembre muestran 97% de cobertura de líneas en Android, 97% en autenticación y 96% en tickets; esos porcentajes son históricos. La ejecución actual del 16 de diciembre pasó las reglas configuradas (80% en clases de lógica seleccionadas); consulta los porcentajes exactos de esta versión en los reportes actuales enlazados arriba.
+Las copias archivadas del 26 de noviembre muestran 97% de cobertura de líneas en Android, 97% en autenticación y 96% en tickets; esos porcentajes son históricos. La ejecución actual del 17 de diciembre pasó las reglas configuradas (80% en clases de lógica seleccionadas); consulta los porcentajes de esta versión en los reportes actuales enlazados arriba. Esto no equivale a 80% de todo el código fuente.
 
 Capturas listas para adjuntar al PDF:
 
@@ -53,7 +53,7 @@ Archivo para adjuntar al documento: [`docs/evidencias/catalogo-api-emulador.png`
 
 La interfaz presenta los modelos en tarjetas con miniatura y precio de referencia, y ofrece reintento si el servicio externo no está disponible. Las nuevas pantallas de cuenta/roles requieren generar un APK release firmado actualizado antes de entregarlo.
 
-El `app-debug.apk` actualizado se instaló el 16 de diciembre en `Medium_Phone` (`emulator-5554`); `MainActivity` abrió, el proceso quedó activo y el registro no mostró excepciones `AndroidRuntime`. No se guardó una captura de pantalla de esta ejecución. La imagen siguiente es de una prueba anterior y no muestra el diseño nuevo: ![Ejecución debug anterior con catálogo externo](evidencias/app-debug-api-en-ejecucion.png). Esta evidencia corresponde a `debug`, no al APK `release`.
+El 17 de diciembre se instaló el `app-debug.apk` actualizado en `Medium_Phone` (`emulator-5554`) y se abrió la app: el proceso permaneció activo y `logcat` no mostró errores `AndroidRuntime`. Esto confirma el arranque, no la navegación de todos los flujos; no se guardó una captura de esta ejecución ni se probó la cámara. La imagen siguiente es de una prueba anterior: ![Ejecución debug anterior con catálogo externo](evidencias/app-debug-api-en-ejecucion.png). Esta evidencia corresponde a `debug`, no al APK `release`.
 
 ## Integración en ejecución
 
@@ -61,11 +61,11 @@ El 16 de diciembre se arrancaron los dos servicios con H2 en memoria para no mod
 
 ## APK de release y llave de firma
 
-La captura de PowerShell aportada el 27 de noviembre de 2026 muestra el APK `app/build/outputs/apk/release/app-release.apk` con fecha de modificación `27-11-2026 0:15:09`, tamaño de 46.902.443 bytes y resultado `Verifies`; `Verified using v2 scheme: true` confirma que la firma v2 de ese archivo es válida. También se verificó el APK local con `apksigner` durante esta revisión y la firma v2 sigue siendo válida. Sin embargo, ese APK es anterior a las cuentas/roles implementados y no es el build final.
+El APK `app/build/outputs/apk/release/app-release.apk` se generó el 17 de diciembre de 2026 a las 22:27:38 y tiene 47.017.143 bytes. Ese artefacto se firmó y verificó correctamente, pero es anterior a los cambios de validación descritos en esta entrega; **no lo presentes como APK final**. Vuelve a ejecutar `:app:assembleRelease` con la llave y las contraseñas locales después de cerrar el código.
 
-El 16 de diciembre de 2026 `:app:assembleRelease` no pudo generar la versión actual: `validateSigningRelease` terminó con `Keystore file not set for signing config release`, porque las variables de firma no están configuradas en este proceso. El APK antiguo no fue reemplazado. Para completar la evidencia, configura las cuatro variables privadas según `README.md`, vuelve a compilar, verifica el APK recién creado y guarda una captura donde se vean la ruta/fecha y `Verifies`.
+La captura de PowerShell y la verificación local de ese artefacto mostraron `Verifies`, firma v2 válida y un firmante. SHA-256 histórico del APK: `A87EEA209A3E157A7CD896F4CF29AF2A0FCF02508D1405116FA10A8FAA8FA4E1`; al regenerarlo, reemplaza esta evidencia por el tamaño, fecha, hash y resultado de firma nuevos.
 
-La captura de verificación recibida en la conversación aún no está guardada en `docs/evidencias/` ni incorporada al PDF de entrega. Añádela al documento bajo el título **Verificación de firma del APK Release** después de regenerar el artefacto final. El almacén de firma y sus contraseñas deben conservarse en privado; no los publiques en GitHub ni los muestres en la captura.
+La verificación confirma la firma e integridad del archivo, no el funcionamiento de la aplicación en un teléfono ni que los servicios remotos estén disponibles; esos aspectos requieren una prueba de ejecución aparte. Conserva la captura para adjuntarla al documento de entrega. El almacén de firma y sus contraseñas deben mantenerse privados y fuera de GitHub.
 
 ## Roles y autorización
 

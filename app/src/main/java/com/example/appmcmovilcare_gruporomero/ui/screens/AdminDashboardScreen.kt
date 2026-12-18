@@ -1,5 +1,11 @@
 package com.example.appmcmovilcare_gruporomero.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +40,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.appmcmovilcare_gruporomero.data.local.OrdenTrabajoEntity
+import com.example.appmcmovilcare_gruporomero.model.AccountFormValidator
+import com.example.appmcmovilcare_gruporomero.ui.components.FieldValidationIcon
 import com.example.appmcmovilcare_gruporomero.viewmodel.UsuarioViewModel
 
 private val estadosOrden = listOf("Ingresado", "En Diagnóstico", "Esperando Autorización", "Reparado", "Entregado")
@@ -47,6 +55,13 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
     var staffEmail by remember { mutableStateOf("") }
     var staffPassword by remember { mutableStateOf("") }
     var staffRole by remember { mutableStateOf("TECNICO") }
+    var mostrarErroresPersonal by remember { mutableStateOf(false) }
+    val errorNombrePersonal = AccountFormValidator.validarNombre(staffName)
+    val errorCorreoPersonal = AccountFormValidator.validarCorreo(staffEmail)
+    val errorContrasenaPersonal = AccountFormValidator.validarContrasena(staffPassword)
+    val mostrarErrorNombrePersonal = (staffName.isNotBlank() || mostrarErroresPersonal) && errorNombrePersonal != null
+    val mostrarErrorCorreoPersonal = (staffEmail.isNotBlank() || mostrarErroresPersonal) && errorCorreoPersonal != null
+    val mostrarErrorContrasenaPersonal = (staffPassword.isNotBlank() || mostrarErroresPersonal) && errorContrasenaPersonal != null
     LaunchedEffect(state.token) {
         if (state.token != null && state.solicitudes.isEmpty()) viewModel.cargarSolicitudesAdministrador()
     }
@@ -69,6 +84,16 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
                             value = staffName,
                             onValueChange = { staffName = it },
                             label = { Text("Nombre") },
+                            supportingText = {
+                                Text(if (mostrarErrorNombrePersonal) errorNombrePersonal.orEmpty() else "Campo obligatorio")
+                            },
+                            isError = mostrarErrorNombrePersonal,
+                            trailingIcon = {
+                                FieldValidationIcon(
+                                    error = if (mostrarErrorNombrePersonal) errorNombrePersonal else null,
+                                    isValid = staffName.isNotBlank() && errorNombrePersonal == null
+                                )
+                            },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -76,6 +101,16 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
                             value = staffEmail,
                             onValueChange = { staffEmail = it },
                             label = { Text("Correo del personal") },
+                            supportingText = {
+                                Text(if (mostrarErrorCorreoPersonal) errorCorreoPersonal.orEmpty() else "Usa el formato nombre@dominio.cl")
+                            },
+                            isError = mostrarErrorCorreoPersonal,
+                            trailingIcon = {
+                                FieldValidationIcon(
+                                    error = if (mostrarErrorCorreoPersonal) errorCorreoPersonal else null,
+                                    isValid = staffEmail.isNotBlank() && errorCorreoPersonal == null
+                                )
+                            },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             modifier = Modifier.fillMaxWidth()
@@ -84,6 +119,16 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
                             value = staffPassword,
                             onValueChange = { staffPassword = it },
                             label = { Text("Contraseña (mínimo 8 caracteres)") },
+                            supportingText = {
+                                Text(if (mostrarErrorContrasenaPersonal) errorContrasenaPersonal.orEmpty() else "Mínimo 8 caracteres")
+                            },
+                            isError = mostrarErrorContrasenaPersonal,
+                            trailingIcon = {
+                                FieldValidationIcon(
+                                    error = if (mostrarErrorContrasenaPersonal) errorContrasenaPersonal else null,
+                                    isValid = staffPassword.isNotBlank() && errorContrasenaPersonal == null
+                                )
+                            },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -97,8 +142,15 @@ fun AdminDashboardScreen(viewModel: UsuarioViewModel, onCerrarSesion: () -> Unit
                         accountState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         accountState.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                         Button(
-                            onClick = { viewModel.crearCuentaPersonal(staffName, staffEmail, staffPassword, staffRole) },
-                            enabled = staffName.isNotBlank() && staffEmail.contains('@') && staffPassword.length >= 8 && !accountState.cargando,
+                            onClick = {
+                                mostrarErroresPersonal = true
+                                if (errorNombrePersonal == null && errorCorreoPersonal == null &&
+                                    errorContrasenaPersonal == null
+                                ) {
+                                    viewModel.crearCuentaPersonal(staffName, staffEmail, staffPassword, staffRole)
+                                }
+                            },
+                            enabled = !accountState.cargando,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Crear cuenta") }
                     }
@@ -145,12 +197,26 @@ private fun AdminTicketCard(
     puedeCambiarEstado: Boolean,
     puedeEliminar: Boolean
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    var detallesVisibles by remember(ticket.id) { mutableStateOf(false) }
+
+    Card(modifier = Modifier.fillMaxWidth().animateContentSize()) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${ticket.id} · ${ticket.estado}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("${ticket.clienteNombre} · ${ticket.correoCliente}")
-            Text("${ticket.equipoModelo} · Serie ${ticket.numeroSerie}")
-            Text("Problema: ${ticket.diagnostico}")
+            Text("${ticket.clienteNombre} · ${ticket.equipoModelo}")
+            TextButton(onClick = { detallesVisibles = !detallesVisibles }) {
+                Text(if (detallesVisibles) "Ocultar detalles" else "Ver detalles")
+            }
+            AnimatedVisibility(
+                visible = detallesVisibles,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Correo: ${ticket.correoCliente}")
+                    Text("Número de serie: ${ticket.numeroSerie}")
+                    Text("Problema: ${ticket.diagnostico}")
+                }
+            }
             if (puedeCambiarEstado || puedeEliminar) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (puedeCambiarEstado) Button(onClick = onCambiarEstado) { Text("Avanzar estado") }

@@ -95,6 +95,7 @@ class UsuarioViewModel @JvmOverloads constructor(
 
     fun onDiagnosticoChanged(nuevo: String) {
         _uiState.update { it.copy(diagnostico = nuevo, errorRegistro = null) }
+        validarFormulario()
     }
 
     fun onImagenCapturada(uri: String) {
@@ -108,7 +109,7 @@ class UsuarioViewModel @JvmOverloads constructor(
     private fun validarFormulario() {
         val state = _uiState.value
         val validation = TicketFormValidator.validar(
-            state.clienteNombre, state.correoCliente, state.equipoModelo, state.numeroSerie
+            state.clienteNombre, state.correoCliente, state.equipoModelo, state.numeroSerie, state.diagnostico
         )
         _uiState.update {
             it.copy(
@@ -116,6 +117,7 @@ class UsuarioViewModel @JvmOverloads constructor(
                 errorCorreo = validation.errorCorreo,
                 errorModelo = validation.errorModelo,
                 errorSerie = validation.errorSerie,
+                errorDiagnostico = validation.errorDiagnostico,
                 esFormularioValido = validation.esValido
             )
         }
@@ -157,7 +159,16 @@ class UsuarioViewModel @JvmOverloads constructor(
     }
 
     fun onEditIdChanged(value: String) {
-        _edicionUiState.update { it.copy(id = value.trim(), solicitudEncontrada = false, error = null, mensaje = null) }
+        _edicionUiState.update {
+            it.copy(
+                id = value.trim(),
+                solicitudEncontrada = false,
+                error = null,
+                errorId = null,
+                errorProblema = null,
+                mensaje = null
+            )
+        }
     }
 
     fun onEditEmailChanged(value: String) {
@@ -168,7 +179,9 @@ class UsuarioViewModel @JvmOverloads constructor(
         val state = _edicionUiState.value
         val session = _adminUiState.value
         if (state.id.isBlank()) {
-            _edicionUiState.update { it.copy(error = "Ingresa el número de solicitud") }
+            _edicionUiState.update {
+                it.copy(error = null, errorId = "Ingresa el número de solicitud", solicitudEncontrada = false)
+            }
             return
         }
         if (session.token == null || session.role != "CLIENTE") {
@@ -176,12 +189,20 @@ class UsuarioViewModel @JvmOverloads constructor(
             return
         }
         viewModelScope.launch {
-            _edicionUiState.update { it.copy(cargando = true, error = null, mensaje = null) }
+            _edicionUiState.update {
+                it.copy(cargando = true, error = null, errorId = null, errorProblema = null, mensaje = null)
+            }
             try {
                 val ticket = repository.buscarParaCliente(session.token, state.id).toEntity()
                 ordenDao.insertarOrden(ticket)
                 _edicionUiState.update {
-                    it.copy(cargando = false, problema = ticket.diagnostico, solicitudEncontrada = true)
+                    it.copy(
+                        cargando = false,
+                        problema = ticket.diagnostico,
+                        errorId = null,
+                        errorProblema = null,
+                        solicitudEncontrada = true
+                    )
                 }
             } catch (error: Exception) {
                 _edicionUiState.update { it.copy(cargando = false, error = mensajeError(error)) }
@@ -190,15 +211,23 @@ class UsuarioViewModel @JvmOverloads constructor(
     }
 
     fun onEditProblemChanged(value: String) {
-        _edicionUiState.update { it.copy(problema = value, error = null, mensaje = null) }
+        _edicionUiState.update {
+            it.copy(problema = value, error = null, errorProblema = null, mensaje = null)
+        }
     }
 
     fun guardarEdicionCliente() {
         val state = _edicionUiState.value
         val session = _adminUiState.value
         val token = session.token
-        if (!state.solicitudEncontrada || state.problema.isBlank()) {
-            _edicionUiState.update { it.copy(error = "El problema no puede quedar vacío") }
+        if (!state.solicitudEncontrada) {
+            _edicionUiState.update { it.copy(error = "Primero busca y verifica la solicitud") }
+            return
+        }
+        if (state.problema.isBlank()) {
+            _edicionUiState.update {
+                it.copy(error = null, errorProblema = "El problema no puede quedar vacío")
+            }
             return
         }
         if (token == null || session.role != "CLIENTE") {
@@ -206,11 +235,20 @@ class UsuarioViewModel @JvmOverloads constructor(
             return
         }
         viewModelScope.launch {
-            _edicionUiState.update { it.copy(cargando = true, error = null, mensaje = null) }
+            _edicionUiState.update {
+                it.copy(cargando = true, error = null, errorProblema = null, mensaje = null)
+            }
             try {
                 val ticket = repository.editarProblema(token, state.id, state.problema.trim()).toEntity()
                 ordenDao.insertarOrden(ticket)
-                _edicionUiState.update { it.copy(cargando = false, problema = ticket.diagnostico, mensaje = "Problema actualizado") }
+                _edicionUiState.update {
+                    it.copy(
+                        cargando = false,
+                        problema = ticket.diagnostico,
+                        errorProblema = null,
+                        mensaje = "Problema actualizado"
+                    )
+                }
             } catch (error: Exception) {
                 _edicionUiState.update { it.copy(cargando = false, error = mensajeError(error)) }
             }
